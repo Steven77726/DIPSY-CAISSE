@@ -37,12 +37,16 @@ jobs:
           name: caisse-encrypted-${{ github.run_id }}
           path: .backup-output/
           retention-days: 30
+          include-hidden-files: true
           if-no-files-found: error
       - name: Confirmer uniquement après réception de l’artefact
         if: always() && steps.upload.outcome == 'success'
         env:
           CAISSE_ARTIFACT_ID: ${{ steps.upload.outputs.artifact-id }}
         run: node scripts/backup-api.mjs ack
+      - name: Conserver la demande en échec pour reprise
+        if: failure() && steps.pull.outputs.count != '0' && steps.pull.outputs.count != ''
+        run: node scripts/backup-api.mjs fail
       - name: Notifier un échec de sauvegarde
         if: failure()
         uses: actions/github-script@v8

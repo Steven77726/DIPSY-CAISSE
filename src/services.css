@@ -30,3 +30,8 @@
  .table-ticket-history>.btn{font-size:13px}.closing-methods{font-size:13px;gap:12px}
 }
 .service-pending-note{flex-shrink:0;margin:8px 20px 0;font-size:12px;line-height:1.5;color:#8a6934}
+
+.private-turnover{min-height:44px;min-width:100px;padding:4px 9px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;border:1px solid #dfe6d9;border-radius:8px;background:#f6f8f2;color:#52684f;font-variant-numeric:tabular-nums;flex-shrink:0}
+.private-turnover small{font-size:9px;line-height:1.1}.private-turnover strong{font-size:12px;line-height:1.2;white-space:nowrap}.private-turnover.revealed{background:#edf4e8;color:#254d36}
+@media(max-width:700px){.private-turnover{min-width:88px;padding-inline:6px}.private-turnover small{font-size:8px}.private-turnover strong{font-size:11px}.topbar .profile-caption,.topbar .avatar{display:none}}
+@media(max-width:480px){.topbar .breadcrumbs>span,.topbar .breadcrumbs>svg{display:none}.topbar{gap:8px}.topbar-right{gap:5px}.breadcrumbs>strong{font-size:10px}.topbar .sync-status{font-size:10px;padding-inline:6px}}

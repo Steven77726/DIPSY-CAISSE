@@ -112,10 +112,16 @@ Tests applicatifs : 36 réussis, dont deux contrôles de liste longue et de verr
 
 ## Services datés et nouvelle salle — 28 novembre 2026
 
-46 tests applicatifs et 97 contrôles PostgreSQL réussis (76 contrats historiques, 21 contrôles du schéma courant), compilation TypeScript et build Vite réussis. Les anciens scripts de passerelle/salle/carte restent exécutés contre leur schéma historique ; `test:services` installe toutes les migrations et couvre le comportement courant.
+50 tests applicatifs et 97 contrôles PostgreSQL réussis (76 contrats historiques, 21 contrôles du schéma courant), compilation TypeScript et build Vite réussis. Les anciens scripts de passerelle/salle/carte restent exécutés contre leur schéma historique ; `test:services` installe toutes les migrations et couvre le comportement courant.
 
 Vérifications nouvelles : isolation des services et copie des tables sans tickets, dates passées/futures, paiements après minuit, reprise de deux files hors ligne avec leur contexte, ordre service → table → ticket, rattachement explicite d’une ancienne opération sans modifier son corps, idempotence après réponse perdue, concurrence, paiement 49 € puis 300 € sur 349 €, libération automatique et nouveau ticket, refus de clôture impayée ou périmée, bilan multirates TVA et CB/espèces, rôles/RLS, immuabilité après clôture, réessai après restauration et compatibilité de la passerelle existante. Les exports CSV/Excel conservent la date commerciale et l’heure réelle du règlement.
 
 La sauvegarde préalable réelle a été déchiffrée et restaurée en base isolée, puis migrée avec conservation des 24 commandes, 79 lignes, 33 règlements (715 400 centimes) et 29 réservations. Aucun paiement fictif n’a été envoyé à la caisse réelle. Une sauvegarde privée additive seule est installée dans le projet ; la migration fonctionnelle reste à appliquer.
 
 **Validation visuelle en attente** : le contrôle du navigateur intégré renvoie « The browser access host is unavailable », y compris après réouverture de son onglet. La capture native Chrome était également indisponible. Le propriétaire a choisi de rétablir le navigateur intégré ; aucun navigateur automatisé alternatif n’est utilisé. La nouvelle interface, ses dimensions et le parcours complet ne sont pas présentés comme testés. La migration fonctionnelle et la publication restent suspendues à ces essais, conformément à la demande de tests avant déploiement.
+
+## Cumul discret près de la connexion — 28 novembre 2026
+
+Le cumul TTC confirmé des tickets non annulés du service sélectionné est masqué par des étoiles. Un appui le montre pendant deux secondes ; un nouvel appui réarme le délai. Perte de focus, onglet caché ou changement de service rétablissent le masquage. Le montant n’apparaît pas dans le HTML ni dans les libellés accessibles à l’état masqué. Les tickets encore impayés sont inclus dans ce cumul ; les encaissements gardent leur indicateur comptable distinct.
+
+Quatre contrôles supplémentaires vérifient le masquage initial, le délai exact et ses réarmements, le nettoyage des rappels et la somme hors annulations/autres services. Compilation réussie. L’interface attend le même rétablissement du navigateur intégré que les services datés.

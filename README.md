@@ -63,3 +63,5 @@ L’accès direct sans paramètre est https://steven77726.github.io/DIPSY-CAISSE
 « Nouveau service » permet de choisir une date passée, présente ou future et de préparer plusieurs services. Chaque service conserve sa salle, ses tickets, encaissements et statistiques ; la carte, les tarifs et paramètres restent communs. Le dernier service choisi et ses brouillons sont repris après fermeture de l’application. Une opération en attente garde son service d’origine lors d’un changement de sélection.
 
 La clôture exige un administrateur, une confirmation écrite, un service synchronisé et aucun ticket restant à régler. Son bilan HT/TTC/TVA et CB/espèces est figé en base, avec une empreinte SHA-256. Les services clôturés restent consultables et exportables, sans réouverture ni modification financière. Les anciennes données sont regroupées en services ouverts « Service existant » ; aucune clôture historique n’est inventée. Voir [l’architecture](docs/ARCHITECTURE.md).
+
+À côté de la connexion, « CA service » masque par défaut le cumul TTC des tickets non annulés. Touchez les étoiles pour voir le chiffre pendant deux secondes. Ce cumul inclut les tickets encore à encaisser.

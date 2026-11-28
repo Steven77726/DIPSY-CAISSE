@@ -1,13 +1,14 @@
-import {useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {Plus,Pencil,ShieldCheck,ExternalLink,Check,Database,Download,Trash2} from 'lucide-react';
 import type {Product,Category,Group,Access,Table,ReportingKind} from '../lib/domain';
 import {euro,categories,parseCents,decimal} from '../lib/domain';
-import {useEngine,useServiceEngine,submit,notify} from '../lib/engine';
+import {useEngine,useServiceEngine,submit,notify,flush,refresh,getEngine} from '../lib/engine';
 import {Modal,Empty} from './Common';
 import ProductCatalog from './ProductCatalog';
 import Backups from './Backups';
 import DraftRecoveries from './DraftRecovery';
 import TableRemoval from './TableRemoval';
+import OperationNotice from './OperationNotice';
 import {menuCategory} from '../lib/product-order';
 export function ProductForm({product,onClose}:{product?:Product;onClose:()=>void}){
  const[reportingKind,setReportingKind]=useState<ReportingKind>(product?.reporting_kind||'other');
@@ -21,9 +22,28 @@ function AccessForm({access,onClose}:{access?:Access;onClose:()=>void}){
  return <Modal title={access?'Modifier un accès':'Autoriser un membre de l’équipe'} subtitle="L’adresse devra être confirmée par son propriétaire." onClose={onClose}><form onSubmit={save}><label>Adresse e-mail<input type="email" value={email} disabled={!!access} onChange={e=>setEmail(e.target.value)} required/></label><label>Nom<input value={name} onChange={e=>setName(e.target.value)} maxLength={120}/></label><label>Rôle<select value={role} onChange={e=>setRole(e.target.value as 'staff'|'admin')}><option value="staff">Personnel · commandes et encaissements</option><option value="admin">Administrateur · tous les droits</option></select></label><label className="checkbox-label"><input type="checkbox" checked={active} onChange={e=>setActive(e.target.checked)}/>Accès actif</label><p className="fine-print">Cette action autorise l’adresse dans DIPSY CAISSE. Aucun e-mail d’invitation n’est envoyé.</p>{error&&<div className="form-error" role="alert">{error}</div>}<button className="btn primary full" disabled={busy}>{busy?'Enregistrement…':'Enregistrer l’autorisation'}</button></form></Modal>;
 }
 export function TableForm({table,onClose,serviceId}:{serviceId?:string;table?:Table;onClose:()=>void}){
- const [label,setLabel]=useState(table?.label||'');const [seats,setSeats]=useState(String(table?.seats||4));const active=table?.active??true;const [error,setError]=useState('');const [busy,setBusy]=useState(false);
- async function save(e:React.FormEvent){e.preventDefault();if(busy)return;setBusy(true);try{const r=await submit('save_table',table?.id||crypto.randomUUID(),table?.version||0,{service_id:serviceId,label:label.trim(),seats:Number(seats),active});notify(r==='queued'?'Table en attente de confirmation':'Table enregistrée');onClose();}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
- return <Modal title={table?'Modifier la table':'Ajouter une table'} onClose={onClose}><form onSubmit={save}><label>Nom de la table<input maxLength={60} value={label} onChange={e=>setLabel(e.target.value)} placeholder="Table 01" required/></label><label>Nombre de places<input type="number" min="1" max="100" value={seats} onChange={e=>setSeats(e.target.value)} required/></label>{error&&<div className="form-error">{error}</div>}<button className="btn primary full" disabled={busy||!label.trim()}>{busy?'Enregistrement…':'Enregistrer la table'}</button></form></Modal>;
+ const engine=useEngine();const[id]=useState(()=>table?.id||crypto.randomUUID());const current=engine.data.tables.find(t=>t.id===id);const operation=engine.pending.find(p=>p.entityId===id);
+ const [label,setLabel]=useState(table?.label||'');const [seats,setSeats]=useState(String(table?.seats||4));const active=table?.active??true;const [error,setError]=useState('');const [busy,setBusy]=useState(false);const [base,setBase]=useState(table?.version||0);
+ const sent=useRef<{label:string;seats:number;active:boolean}|null>(operation?.kind==='save_table'?operation.payload as any:null);const sentHere=useRef(false);const saveGuard=useRef(false);
+ const sid=current?.service_id||table?.service_id||serviceId||engine.selectedServiceId;const readOnly=engine.data.services?.some(s=>s.id===sid&&s.status==='closed')||!!current&&!current.active&&active;const changed=!!current&&current.version!==base;
+ const matches=(t:Table|undefined,p:{label:string;seats:number;active:boolean}|null)=>!!t&&!!p&&t.label===p.label&&t.seats===p.seats&&t.active===p.active;
+ useEffect(()=>{if(operation||!matches(current,sent.current))return;const done=sent.current!;sent.current=null;setBase(current!.version);setError('');if(sentHere.current&&label.trim()===done.label&&Number(seats)===done.seats){notify('Table enregistrée et confirmée');onClose();}},[current,operation]);
+ function reviewed(){const latest=getEngine().data.tables.find(t=>t.id===id);setBase(latest?.version||0);sent.current=null;setError('');}
+ async function save(e:React.FormEvent){e.preventDefault();if(saveGuard.current||busy||readOnly)return;saveGuard.current=true;setBusy(true);setError('');try{
+  const prior=getEngine().pending.find(p=>p.entityId===id);
+  if(prior){if(prior.status!=='queued'){setError('Reprenez la tentative refusée ci-dessous ; le nom saisi reste conservé.');return;}await flush();await refresh();if(getEngine().pending.some(p=>p.entityId===id))return;}
+  const latest=getEngine().data.tables.find(t=>t.id===id);let version=base;
+  if(matches(latest,sent.current)||prior?.kind==='save_table'&&matches(latest,prior.payload as any)){version=latest!.version;setBase(version);sent.current=null;}
+  else if(latest&&latest.version!==base){setError('La table a changé. Vérifiez la version affichée ci-dessous avant d’appliquer votre modification.');return;}
+  if(sent.current&&!latest){setError('La création attend encore sa confirmation. Votre saisie reste dans cette fenêtre.');return;}
+  const payload={service_id:sid,label:label.trim(),seats:Number(seats),active};sent.current=payload;sentHere.current=true;
+  const r=await submit('save_table',id,version,payload);if(r==='queued'){notify('Modification conservée · confirmation en cours');return;}
+  const confirmed=getEngine().data.tables.find(t=>t.id===id);if(matches(confirmed,payload)){sent.current=null;notify('Table enregistrée et confirmée');onClose();}
+ }catch(e){setError((e as Error).message);}finally{saveGuard.current=false;setBusy(false);}}
+ return <Modal title={table?'Modifier la table':'Ajouter une table'} onClose={onClose}><form onSubmit={save}><label>Nom de la table<input maxLength={60} value={label} onChange={e=>setLabel(e.target.value)} placeholder="Table 01" required/></label><label>Nombre de places<input type="number" min="1" max="100" value={seats} onChange={e=>setSeats(e.target.value)} required/></label>
+ {operation&&<OperationNotice operation={operation} resumeLabel="Reprendre ma modification" onResolved={reviewed}/>}
+ {changed&&!operation&&!matches(current,sent.current)&&<div className="info-note">Version actuelle : {current?.label} · {current?.seats} places. Votre saisie est conservée.<button type="button" className="btn secondary full" onClick={reviewed}>Appliquer ma modification à cette version</button></div>}
+ {readOnly&&<p className="form-error">La table ou ce service est en lecture seule.</p>}{error&&<div className="form-error" role="alert">{error}</div>}<button className="btn primary full" disabled={busy||readOnly||!label.trim()||!Number.isInteger(Number(seats))||Number(seats)<1||Number(seats)>100}>{busy?'Vérification…':operation?'Vérifier et enregistrer':'Enregistrer la table'}</button></form></Modal>;
 }
 export default function Settings({initialTab='products',onResume}:{initialTab?:string;onResume?:()=>void}){
  const full=useEngine();const scoped=useServiceEngine();const {role,mode,publicAccess}=full;const data={...full.data,tables:scoped.data.tables};const [tab,setTab]=useState(initialTab);const [product,setProduct]=useState<Product|null|undefined>();const [access,setAccess]=useState<Access|null|undefined>();const [table,setTable]=useState<Table|null|undefined>();const [remove,setRemove]=useState<Table|null>(null);

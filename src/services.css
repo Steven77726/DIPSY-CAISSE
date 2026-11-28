@@ -16,8 +16,9 @@
 .room-filters{display:flex;gap:8px;overflow-x:auto;margin:0 0 14px;padding:2px;scrollbar-width:thin}
 .room-filters button{display:inline-flex;align-items:center;gap:8px;flex-shrink:0;min-height:44px;padding:8px 12px;border:1px solid #dce5d8;border-radius:8px;background:#fff;font-size:13px}
 .room-filters button.active{background:#205c46;border-color:#205c46;color:#fff}.room-filters b{font-size:11px;min-width:18px;text-align:center}
-.room-table.free{background:#d9efdf;border-color:#75b389;color:#215536}.room-table.occupied{background:#f6d9d9;border-color:#d77d7d;color:#7c2929}
-.room-table.due{background:#ffecd1;border-color:#dda05c;color:#87551d}.room-table>span>b{font-size:14px}.room-table.pending{border-style:dashed}
+.room-table.free{background:rgba(77,160,101,.16);border-color:#75b389;color:#215536}
+.room-table.occupied,.room-table.due{background:rgba(239,163,64,.2);border-color:#dda05c;color:#87551d}
+.room-table.paid{background:rgba(210,79,79,.16);border-color:#d77d7d;color:#7c2929}.room-table>span>b{font-size:14px}.room-table.pending{border-style:dashed}
 .table-ticket-history{display:flex;flex-direction:column;gap:10px}.table-ticket-history>.btn{justify-content:space-between;flex-wrap:wrap;white-space:normal}
 @media(min-width:701px) and (max-width:1366px){.service-toolbar{margin-top:10px;padding:8px 12px;gap:8px}.service-toolbar>label{min-width:215px}.service-toolbar select{max-width:none}.service-state{font-size:11px}.service-toolbar-actions .btn{font-size:12px;padding-inline:10px}}
 @media(max-width:700px){

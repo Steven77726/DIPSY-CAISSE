@@ -1,5 +1,18 @@
 # Validation de la finalisation professionnelle — 28 novembre 2026
 
+## Mise à jour V1.2 — synchronisation, tickets réglés et couleurs de salle
+
+- `npm run check` : **200 contrôles réussis** (73 tests unitaires et les 127 contrôles PostgreSQL existants), compilation TypeScript et build de production réussis.
+- Chromium et WebKit isolés : **29 parcours réussis**, un scénario SIGKILL ignoré sur WebKit et exécuté réellement sur Chromium. Les huit dimensions et les parcours historiques sont conservés ; captures Mac, iPad et iPhone relues.
+- Nouveaux parcours sur les deux moteurs : renommage pendant une confirmation retardée sans perdre la saisie ; refus concurrent repris explicitement depuis la fenêtre ; nom de table présent avant la première sauvegarde ; suppression depuis le menu principal exigeant « supprimer » avec ticket, articles et paiements strictement conservés ; règlement possible après une révision de titre/statut, mais révision obligatoire après un vrai changement financier ; ticket payé automatiquement présent dans « Déjà réglées » avec son total TTC et ses articles consultables sans bouton de nouveau paiement.
+- Couleurs réellement contrôlées dans le navigateur : orange translucide pour occupée/à encaisser, rouge translucide pour réglée. Le rouge persiste au rechargement ; « Disponible » revient au vert au prochain rechargement aussi, sans changer commandes ou règlements. La réutilisation crée un nouveau ticket indépendant.
+- Aucune migration SQL pour cette mise à jour. Schéma 3 et abonnement Realtime réel `SUBSCRIBED` vérifiés en lecture seule ; les 20 articles existants sont présents. Aucun paiement fictif créé en production.
+- Copie complète préalable `7bc2f197-710f-414d-a259-68e63d42e35b` chiffrée et confirmée dans l’artefact GitHub `15264823184`, exécution `46146302168` tentative 2. La restauration du même schéma depuis la copie précédente a déjà été vérifiée, avec 21 tables restaurées et répétition d’un ancien paiement sans doublon.
+
+Les limites concernant les appareils physiques et l’absence de certification ci-dessous restent applicables. Ces essais locaux n’affirment pas qu’une opération encore inconnue sur un autre appareil est confirmée : la reprise conserve sa clé et attend l’accusé du serveur.
+
+## Version professionnelle précédente
+
 Cette section remplace les limites de navigateur et de sauvegarde décrites dans les comptes rendus historiques ci-dessous.
 
 - `npm run check` : **195 contrôles réussis** (68 tests unitaires, 20 contrats PostgreSQL, 14 passerelle, 14 corrections articles, 13 salle/restauration, 15 classement/retrait, 21 services, 12 opérations professionnelles, 9 reprises sauvegardes, 1 migration d’un ancien bilan clôturé, 8 états manuels de table), puis compilation TypeScript et build réussis.

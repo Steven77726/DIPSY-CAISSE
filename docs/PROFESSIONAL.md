@@ -6,9 +6,13 @@ La navigation comporte Tables, Caisse, Historique et Comptabilité. Les paramèt
 
 Les articles sont conservés immédiatement dans le stockage local puis transmis automatiquement. On peut changer de table pendant cette transmission. Le voyant orange compte les tickets/opérations à confirmer ; le voyant vert exige une confirmation Supabase. Une perte de connexion ou un conflit est signalé en rouge. Ne pas effacer les données du navigateur pendant une opération inconnue.
 
-Vert : libre ; rouge : occupée ; orange : à encaisser. Chaque carré propose « Renommer » et « Occupée / Disponible ». Une occupation peut être marquée sans créer de ticket. Le paiement intégral libère automatiquement la table. Une libération manuelle conserve intégralement le ticket impayé dans Encaissements, sans le solder ; la table peut recevoir un nouveau ticket. Les versions et l’identifiant d’occupation empêchent une ancienne action de libérer la nouvelle table. Un nouveau ticket utilise un nouvel identifiant. Historique → Tables libérées conserve le détail, les heures, durées et moyens de paiement. Le nombre de tables physiques est distinct des occupations terminées.
+Vert : libre ; orange translucide : occupée ou à encaisser ; rouge translucide : réglée. Chaque carré propose « Renommer », « Occupée / Disponible » et « Supprimer ». Après paiement intégral, l’occupation technique est terminée et le repère rouge persiste, y compris après rechargement. « Disponible » le remet en vert ; une réutilisation crée directement un nouveau ticket sans modifier l’ancien. Le statut visuel est calculé depuis la dernière occupation et le dernier état manuel confirmés par Supabase, séparément du solde financier.
+
+Une occupation peut être marquée sans créer de ticket. Une libération manuelle conserve intégralement le ticket impayé dans Encaissements, sans le solder. Les versions et l’identifiant d’occupation empêchent une ancienne action de libérer la nouvelle table. « Supprimer » exige d’écrire « supprimer » et masque seulement le carré : tickets, articles et règlements sont conservés. Historique → Tables libérées conserve le détail, les heures, durées et moyens de paiement. Le nombre de tables physiques est distinct des occupations terminées.
 
 Le bouton « Encaissement » enregistre/vérifie le ticket puis ouvre directement les règlements, sans étape de validation de service. Le ticket utilise la hauteur disponible, garde le total et l'action d'encaissement visibles et propose « Tout voir ». Sur téléphone, « Ajouter des produits » revient à la carte. Le cumul du service près du voyant est masqué ; un appui le révèle pendant deux secondes. Ce masque visuel ne constitue pas un contrôle d'accès.
+
+Le nom de la table apparaît dès la saisie du brouillon, avant sa première confirmation. Caisse → « Déjà réglées », à côté de « À régler », affiche automatiquement les commandes entièrement payées avec leur total TTC, leurs articles et leur historique de règlements en lecture seule. Les brouillons et les tickets impayés sont exclus de ce filtre.
 
 ## Opérations protégées
 
@@ -17,6 +21,8 @@ Détails du ticket → Transférer / fusionner permet le transfert partiel, tota
 L'historique des règlements propose « Corriger » sur un service ouvert. Un motif est obligatoire. Une écriture distincte neutralise le paiement original, et un nouveau règlement le remplace si le montant corrigé est positif. Aucun paiement historique n'est modifié ni effacé. Le bilan utilise les règlements effectifs ; les exports conservent aussi le journal original et les corrections.
 
 Les conflits ne sont jamais résolus en écrasant le serveur. « Charger la version serveur » archive d'abord la saisie locale. Paramètres → Brouillons permet de la consulter, la télécharger et préparer sa reprise sur la version courante. Un ticket payé/clôturé ou une opération inconnue ne peut pas être contourné par cette reprise.
+
+La fenêtre de renommage garde la saisie pendant une vérification. Une opération inconnue est renvoyée avec son identifiant initial ; une tentative définitivement refusée peut être reprise explicitement sur la version serveur affichée. Les règlements restent bloqués pendant une confirmation inconnue. Une mise à jour de titre/statut sans changement financier ne provoque plus une fausse demande de révision du montant ; une modification des articles ou des paiements exige toujours une nouvelle vérification du solde.
 
 La clôture exige l'absence de tickets ouverts et de modifications locales en attente, une connexion confirmée, une version de bilan à jour et la saisie « clôturer ». Elle fige les tickets, paiements, classifications et bilan. Aucun rôle applicatif, administrateur compris, ne peut modifier les finances d'un service clôturé.
 

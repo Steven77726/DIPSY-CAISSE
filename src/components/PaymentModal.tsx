@@ -7,6 +7,7 @@ import {Modal} from './Common';
 import OperationNotice from './OperationNotice';
 import PaymentCorrection from './PaymentCorrection';
 import PaymentRecap,{PaymentBreakdown} from './PaymentRecap';
+import {paymentReview} from '../lib/payment-review';
 
 export default function PaymentModal({order,onClose}:{order:Order;onClose:()=>void}){
  const {data,pending,mode,role}=useEngine();
@@ -19,12 +20,12 @@ export default function PaymentModal({order,onClose}:{order:Order;onClose:()=>vo
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
  const [notice,setNotice]=useState('');
- const [acceptedVersion,setAcceptedVersion]=useState(order.version);
+ const [acceptedReview,setAcceptedReview]=useState(()=>paymentReview(data,order.id));
  const [attempt,setAttempt]=useState<{ids:string[];amount:number}|null>(null);
  const guard=useRef(false);
  const balancePanel=useRef<HTMLDivElement>(null);
  const operation=pending.find(p=>p.entityId===order.id);
- const stale=current.version!==acceptedVersion;
+ const stale=paymentReview(data,order.id)!==acceptedReview;
  const serviceClosed=data.services?.some(s=>s.id===current.service_id&&s.status==='closed');
  const closed=current.status==='paid'||current.status==='cancelled'||serviceClosed;
  const settled=current.status==='paid'&&balance===0;
@@ -38,7 +39,7 @@ export default function PaymentModal({order,onClose}:{order:Order;onClose:()=>vo
   // An acknowledged write with a delayed snapshot must also stay locked.
   // Only confirmed payments may change the displayed balance.
   if(attempt.ids.every(id=>data.payments.some(p=>p.id===id&&p.order_id===order.id))){
-   setAcceptedVersion(current.version);setAmount(decimal(Math.max(0,balance)));setCash('');setError('');
+   setAcceptedReview(paymentReview(data,order.id));setAmount(decimal(Math.max(0,balance)));setCash('');setError('');
    setNotice(`${euro(attempt.amount)} ${mode==='demo'?'simulés dans la démo':'confirmés et encaissés'}.`);
    setAttempt(null);
    balancePanel.current?.closest('dialog')?.scrollTo({top:0});
@@ -81,7 +82,7 @@ export default function PaymentModal({order,onClose}:{order:Order;onClose:()=>vo
     </fieldset>
     {valid&&cents<balance&&!attempt&&!operation&&<div className="info-note">Après confirmation de ce versement, il restera {euro(balance-cents)} à encaisser.</div>}
     {(error||operation||(!attempt&&stale))&&<div className="form-error" role="alert">{error||(operation?(operation.status==='queued'?'Un versement ou une modification attend la confirmation du serveur. Le solde affiché comprend uniquement les règlements confirmés.':'Une opération a été refusée. Consultez la synchronisation pour la résoudre.'):'La commande a été modifiée sur un autre appareil. Vérifiez le nouveau solde avant de continuer.')}
-     {!operation&&!attempt&&stale&&<button type="button" className="btn secondary full" onClick={()=>{setAcceptedVersion(current.version);setAmount(decimal(balance));setCash('');setError('');}}>Utiliser le solde actualisé</button>}
+     {!operation&&!attempt&&stale&&<button type="button" className="btn secondary full" onClick={()=>{setAcceptedReview(paymentReview(data,order.id));setAmount(decimal(balance));setCash('');setError('');}}>Utiliser le solde actualisé</button>}
     </div>}
     <button type="submit" className="btn primary full" disabled={!valid||locked}>{busy?'Confirmation en cours…':attempt||operation?(operation&&operation.status!=='queued'?'Opération à corriger…':'Confirmation attendue…'):`Encaisser ${valid?euro(cents):'le versement'}`}<ArrowRight size={17}/></button>
    </form>
@@ -90,5 +91,5 @@ export default function PaymentModal({order,onClose}:{order:Order;onClose:()=>vo
   </>}
   <PaymentRecap onCorrect={role==='admin'&&(data.schema_version||0)>=3&&!serviceClosed&&!operation?setCorrecting:undefined} data={data} order={current} showItems={closed} showTotals={false}/>
   {closed&&<button className="btn primary full" onClick={onClose} disabled={busy}>Terminer<Check size={17}/></button>}
- </Modal>{correcting&&<PaymentCorrection order={current} payment={correcting} onClose={()=>setCorrecting(null)} onDone={()=>{const s=getEngine().data;const o=s.orders.find(o=>o.id===order.id);if(o){setAcceptedVersion(o.version);setAmount(decimal(Math.max(0,orderBalance(s,o.id))));}setCorrecting(null);setNotice('Correction conservée dans l’historique.');}}/>}</>;
+ </Modal>{correcting&&<PaymentCorrection order={current} payment={correcting} onClose={()=>setCorrecting(null)} onDone={()=>{const s=getEngine().data;const o=s.orders.find(o=>o.id===order.id);if(o){setAcceptedReview(paymentReview(s,order.id));setAmount(decimal(Math.max(0,orderBalance(s,o.id))));}setCorrecting(null);setNotice('Correction conservée dans l’historique.');}}/>}</>;
 }

@@ -1,4 +1,5 @@
 import 'fake-indexeddb/auto';
+import {IDBFactory} from 'fake-indexeddb';
 import {it,expect,vi,beforeEach,afterEach} from 'vitest';
 import {emptySnapshot} from '../src/lib/domain';
 
@@ -15,7 +16,7 @@ vi.mock('../src/lib/supabase',()=>{
  }})};return {supabase:client,publicSupabase:client};
 });
 beforeEach(()=>{
- vi.resetModules();mock.sends=[];mock.committed=new Set();mock.error=null;mock.loseReply=false;mock.applyGate=null;mock.readGate=null;mock.reads=0;mock.snapshot={...emptySnapshot(),server_time:new Date().toISOString()};
+ vi.stubGlobal('indexedDB',new IDBFactory());vi.resetModules();mock.sends=[];mock.committed=new Set();mock.error=null;mock.loseReply=false;mock.applyGate=null;mock.readGate=null;mock.reads=0;mock.snapshot={...emptySnapshot(),server_time:new Date().toISOString()};
  vi.stubGlobal('window',new EventTarget());vi.stubGlobal('document',Object.assign(new EventTarget(),{visibilityState:'visible'}));vi.stubGlobal('location',{search:''});vi.stubGlobal('navigator',{onLine:true});
  const memory=new Map();vi.stubGlobal('localStorage',{getItem:(k:string)=>memory.get(k)||null,setItem:(k:string,v:string)=>memory.set(k,v),removeItem:(k:string)=>memory.delete(k)});
  vi.spyOn(globalThis,'setInterval').mockImplementation((()=>0) as any);

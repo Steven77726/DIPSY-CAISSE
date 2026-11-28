@@ -1,14 +1,16 @@
 import {useEffect,useRef,useState} from 'react';
 import {CreditCard,Banknote,Split,LockKeyhole,Check,ArrowRight,CheckCircle2,RefreshCw} from 'lucide-react';
-import type {Order} from '../lib/domain';
+import type {Order,Payment} from '../lib/domain';
 import {euro,decimal,parseCents,orderBalance,orderTotal,orderPaid,orderLabel,readableError} from '../lib/domain';
-import {useEngine,submit,notify,refresh,flush} from '../lib/engine';
+import {useEngine,submit,notify,refresh,flush,getEngine} from '../lib/engine';
 import {Modal} from './Common';
 import OperationNotice from './OperationNotice';
+import PaymentCorrection from './PaymentCorrection';
 import PaymentRecap,{PaymentBreakdown} from './PaymentRecap';
 
 export default function PaymentModal({order,onClose}:{order:Order;onClose:()=>void}){
- const {data,pending,mode}=useEngine();
+ const {data,pending,mode,role}=useEngine();
+ const[correcting,setCorrecting]=useState<Payment|null>(null);
  const current=data.orders.find(o=>o.id===order.id)||order;
  const balance=orderBalance(data,current.id);
  const [method,setMethod]=useState<'card'|'cash'|'mixed'>('card');
@@ -59,7 +61,7 @@ export default function PaymentModal({order,onClose}:{order:Order;onClose:()=>vo
   finally{guard.current=false;setBusy(false);}
  }
 
- return <Modal title={settled?'Récapitulatif de l’encaissement':current.status==='cancelled'?'Commande annulée':'Encaisser la commande'} subtitle={`${orderLabel(data,current)} · #${current.number}`} onClose={()=>{if(!busy)onClose();}}>
+ return <><Modal title={settled?'Récapitulatif de l’encaissement':current.status==='cancelled'?'Commande annulée':'Encaisser la commande'} subtitle={`${orderLabel(data,current)} · #${current.number}`} onClose={()=>{if(!busy)onClose();}}>
   <div ref={balancePanel} className={`payment-balance ${settled?'settled':''}`} aria-live="polite" aria-atomic="true">
    <span>{settled?'Table entièrement encaissée':'Reste à encaisser'}</span><strong>{euro(Math.max(0,balance))}</strong>
    <p>Total {euro(orderTotal(data,current.id))} <span>·</span> Déjà encaissé {euro(orderPaid(data,current.id))}</p>
@@ -86,7 +88,7 @@ export default function PaymentModal({order,onClose}:{order:Order;onClose:()=>vo
    {attempt&&!busy&&<div className="payment-pending" role="status"><p>{euro(attempt.amount)} en cours de vérification. Le solde sera mis à jour à réception des règlements confirmés.</p><button type="button" className="btn secondary full" onClick={()=>void flush().then(refresh)}><RefreshCw size={15}/>Vérifier la confirmation</button></div>}
    <p className="payment-note"><LockKeyhole size={13}/> {mode==='demo'?'Simulation locale · aucun paiement réel':'Le règlement CB doit être effectué sur votre terminal bancaire.'}</p>
   </>}
-  <PaymentRecap data={data} order={current} showItems={closed} showTotals={false}/>
+  <PaymentRecap onCorrect={role==='admin'&&(data.schema_version||0)>=3&&!serviceClosed&&!operation?setCorrecting:undefined} data={data} order={current} showItems={closed} showTotals={false}/>
   {closed&&<button className="btn primary full" onClick={onClose} disabled={busy}>Terminer<Check size={17}/></button>}
- </Modal>;
+ </Modal>{correcting&&<PaymentCorrection order={current} payment={correcting} onClose={()=>setCorrecting(null)} onDone={()=>{const s=getEngine().data;const o=s.orders.find(o=>o.id===order.id);if(o){setAcceptedVersion(o.version);setAmount(decimal(Math.max(0,orderBalance(s,o.id))));}setCorrecting(null);setNotice('Correction conservée dans l’historique.');}}/>}</>;
 }

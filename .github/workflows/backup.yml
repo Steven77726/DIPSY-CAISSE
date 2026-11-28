@@ -1,37 +1,56 @@
-name: Sauvegarde chiffrée de la caisse
+name: Sauvegardes chiffrées quotidiennes et clôtures
 on:
   workflow_dispatch:
   schedule:
-    - cron: '15 3 * * *'
+    - cron: '7,22,37,52 * * * *'
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/backup.yml
+      - scripts/backup-api.mjs
+      - supabase/functions/**
 permissions:
   contents: read
+  id-token: write
+  issues: write
+concurrency:
+  group: caisse-encrypted-backups
+  cancel-in-progress: false
 jobs:
   backup:
-    if: vars.CAISSE_BACKUPS_ENABLED == 'true'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
-      - name: Installer le chiffrement
-        run: sudo apt-get update -qq && sudo apt-get install -y age
-      - name: Créer une sauvegarde cohérente des seules tables caisse
-        env:
-          PGHOST: ${{ secrets.CAISSE_PGHOST }}
-          PGPORT: ${{ secrets.CAISSE_PGPORT }}
-          PGUSER: ${{ secrets.CAISSE_PGUSER }}
-          PGPASSWORD: ${{ secrets.CAISSE_PGPASSWORD }}
-          PGDATABASE: postgres
-          AGE_RECIPIENT: ${{ vars.CAISSE_AGE_RECIPIENT }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          : "${PGHOST:?Missing CAISSE_PGHOST}" "${PGUSER:?Missing CAISSE_PGUSER}" "${PGPASSWORD:?Missing CAISSE_PGPASSWORD}" "${AGE_RECIPIENT:?Missing CAISSE_AGE_RECIPIENT}"
-          mkdir -p backups
-          docker run --rm -e PGHOST -e PGPORT -e PGUSER -e PGPASSWORD -e PGDATABASE -e PGSSLMODE=require postgres:17 pg_dump --format=custom --data-only --table='public.caisse_*' --table='public.dipsy_*' --no-owner --no-privileges | age --recipient "$AGE_RECIPIENT" > backups/dipsy-caisse.dump.age
-          test -s backups/dipsy-caisse.dump.age
-          sha256sum backups/dipsy-caisse.dump.age > backups/dipsy-caisse.sha256
-      - uses: actions/upload-artifact@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Préparer les copies déjà chiffrées par Supabase
+        id: pull
+        run: node scripts/backup-api.mjs pull
+      - name: Conserver les copies hors de Supabase
+        id: upload
+        if: always() && steps.pull.outputs.count != '0' && steps.pull.outputs.count != ''
+        uses: actions/upload-artifact@v4
         with:
           name: caisse-encrypted-${{ github.run_id }}
-          path: backups/
+          path: .backup-output/
           retention-days: 30
           if-no-files-found: error
+      - name: Confirmer uniquement après réception de l’artefact
+        if: always() && steps.upload.outcome == 'success'
+        env:
+          CAISSE_ARTIFACT_ID: ${{ steps.upload.outputs.artifact-id }}
+        run: node scripts/backup-api.mjs ack
+      - name: Notifier un échec de sauvegarde
+        if: failure()
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const title = 'DIPSY CAISSE — sauvegarde à vérifier';
+            const body = `Une copie chiffrée n’a pas pu être confirmée. Les demandes restent conservées dans Supabase pour reprise automatique.\n\nExécution : https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}\n\nConsulter aussi Paramètres → Sauvegardes dans DIPSY CAISSE. Aucune donnée client ni clé de restauration n’est incluse ici.`;
+            const {data: issues} = await github.rest.issues.listForRepo({...context.repo, state: 'open', per_page: 100});
+            const issue = issues.find(i => i.title === title && !i.pull_request);
+            if (issue) await github.rest.issues.update({...context.repo, issue_number: issue.number, body});
+            else await github.rest.issues.create({...context.repo, title, body});

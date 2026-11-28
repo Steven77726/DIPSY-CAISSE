@@ -1,15 +1,16 @@
+import {hydrateDraftBooks} from './order-drafts';
 import {useMemo,useSyncExternalStore} from 'react';
 import type {Session,RealtimeChannel} from '@supabase/supabase-js';
 import type {Snapshot,Operation,Role} from './domain';
 import {emptySnapshot,readableError,parisDay} from './domain';
 import {supabase,publicSupabase} from './supabase';
-import {readCache,saveCache,readOperations,saveOperation,deleteOperation,archiveOperation,clearCache} from './storage';
+import {readCache,saveCache,readOperations,saveOperation,deleteOperation,archiveOperation,clearCache,readDeviceValue,writeDeviceValue} from './storage';
 import {demoSnapshot,applyDemo,demoActor} from './demo';
 import {availableServices,defaultService,operationService,scopedKinds,scopeService} from './services';
 import {reservationLink,startReservationHandoff,restoreAuthReservation} from './reservation-link';
 type Connection='connecting'|'connected'|'syncing'|'offline'|'error';
-interface State {selectedServiceId:string|null;mode:'loading'|'login'|'live'|'demo';session:{user:{id:string;email?:string}}|null;publicAccess:boolean;role:Role|null;data:Snapshot;pending:Operation[];connection:Connection;error:string;lastSync:string|null;toast:string}
-let state:State={selectedServiceId:null,mode:'loading',session:null,publicAccess:false,role:null,data:emptySnapshot(),pending:[],connection:navigator.onLine?'connecting':'offline',error:'',lastSync:null,toast:''};
+interface State {confirmedSnapshot:boolean;selectedServiceId:string|null;mode:'loading'|'login'|'live'|'demo';session:{user:{id:string;email?:string}}|null;publicAccess:boolean;role:Role|null;data:Snapshot;pending:Operation[];connection:Connection;error:string;lastSync:string|null;toast:string}
+let state:State={confirmedSnapshot:false,selectedServiceId:null,mode:'loading',session:null,publicAccess:false,role:null,data:emptySnapshot(),pending:[],connection:navigator.onLine?'connecting':'offline',error:'',lastSync:null,toast:''};
 const listeners=new Set<()=>void>();let channel:RealtimeChannel|null=null;let refreshTimer:ReturnType<typeof setTimeout>;let toastTimer:ReturnType<typeof setTimeout>;let generation=0;let refreshPromise:Promise<void>|null=null;let realtimeReady=false;let flushPromise:Promise<void>|null=null;let started=false;let checkingPublic=false;let bootSession:Session|null|undefined;let publicAvailable=false;
 function emit(p:Partial<State>){state={...state,...p};listeners.forEach(l=>l());}
 export function notify(toast:string){clearTimeout(toastTimer);emit({toast});toastTimer=setTimeout(()=>emit({toast:''}),5500);}
@@ -25,7 +26,7 @@ function selectedFor(data:Snapshot,user:string){
 }
 export function useServiceEngine(serviceId?:string){const all=useEngine();const id=serviceId||all.selectedServiceId;const service=availableServices(all.data,all.pending).find(s=>s.id===id);const data=useMemo(()=>scopeService(all.data,id,all.pending),[all.data,id,all.pending]);return {...all,data,allData:all.data,service,serviceId:id,serviceReadOnly:!service||service.status==='closed'||all.pending.some(p=>p.entityId===id&&p.kind==='close_service')};}
 async function bindLegacyOperations(pending:Operation[],data=state.data){
- if(data.schema_version!==2)return pending;
+ if((data.schema_version||0)<2)return pending;
  const result=[];for(const op of pending){let next=op;if(!op.serviceId&&scopedKinds.has(op.kind)){
   let id=operationService(data,op);if(!id){const matches=data.services?.filter(s=>s.imported&&s.business_date===parisDay(op.createdAt))||[];if(matches.length===1)id=matches[0].id;}
   if(id){next={...op,serviceId:id};await saveOperation(op.actor,next);}
@@ -36,12 +37,17 @@ export async function bindLegacyOperation(id:string,serviceId:string){const op=s
  const next={...op,serviceId,status:'queued' as const,error:undefined};await saveOperation(op.actor,next);emit({pending:state.pending.map(p=>p.id===id?next:p)});await flush();}
 const wireOperation=(op:Operation)=>({id:op.id,kind:op.kind,entityId:op.entityId,baseVersion:op.baseVersion,payload:op.payload,...(op.deviceId?{deviceId:op.deviceId}:{})});
 const transport=()=>state.publicAccess?publicSupabase:supabase;
-function deviceId(){let id=localStorage.getItem('dipsy-caisse-device');if(!id){id=crypto.randomUUID();localStorage.setItem('dipsy-caisse-device',id);}return id;}
+function deviceId(){return localStorage.getItem('dipsy-caisse-device')||crypto.randomUUID();}
+async function durableDeviceId(){let id=await readDeviceValue<string>('id')||localStorage.getItem('dipsy-caisse-device')||crypto.randomUUID();await writeDeviceValue('id',id);localStorage.setItem('dipsy-caisse-device',id);return id;}
 async function connectPublic(){
  const gen=++generation;channel?.unsubscribe();channel=null;realtimeReady=false;
- const user=`public-${deviceId()}`;
- emit({mode:'loading',session:{user:{id:user}},publicAccess:true,role:'admin',data:emptySnapshot(),pending:[],error:'',connection:navigator.onLine?'connecting':'offline'});
+ // Mark the public connection before asynchronous local reads: INITIAL_SESSION
+ // may arrive during offline startup and must not cancel this generation.
+ emit({confirmedSnapshot:false,mode:'loading',publicAccess:true,role:'admin',error:'',connection:navigator.onLine?'connecting':'offline'});
  try{
+  const user=`public-${await durableDeviceId()}`;await hydrateDraftBooks(`live-${user}`);
+  if(gen!==generation)return;
+  emit({session:{user:{id:user}},data:emptySnapshot(),pending:[]});
   const [cache,pending]=await Promise.all([readCache(user),readOperations(user)]);
   if(gen!==generation)return;
   emit({mode:'live',data:cache||emptySnapshot(),selectedServiceId:selectedFor(cache||emptySnapshot(),user),pending:pending.sort((a,b)=>a.createdAt.localeCompare(b.createdAt)),lastSync:cache?.server_time||null});
@@ -74,8 +80,9 @@ async function bootstrap(){
 }
 
 async function connect(session:Session){
- const gen=++generation;channel?.unsubscribe();channel=null;realtimeReady=false;emit({mode:'loading',session,publicAccess:false,role:null,data:emptySnapshot(),pending:[],error:'',connection:navigator.onLine?'connecting':'offline'});
+ const gen=++generation;channel?.unsubscribe();channel=null;realtimeReady=false;emit({confirmedSnapshot:false,mode:'loading',session,publicAccess:false,role:null,data:emptySnapshot(),pending:[],error:'',connection:navigator.onLine?'connecting':'offline'});
  try{
+  await durableDeviceId();await hydrateDraftBooks(`live-${session.user.id}`);
   const [cache,pending]=await Promise.all([readCache(session.user.id),readOperations(session.user.id)]);
   if(gen!==generation)return;
   if(cache)emit({data:cache,selectedServiceId:selectedFor(cache,session.user.id),lastSync:cache.server_time||null});emit({pending:pending.sort((a,b)=>a.createdAt.localeCompare(b.createdAt))});
@@ -85,7 +92,7 @@ async function connect(session:Session){
   subscribe();await refresh();await flush();
  }catch(e){if(gen!==generation)return;emit({mode:'login',role:null,error:(e as Error).message,connection:'error'});}
 }
-function subscribe(){if(channel||!state.session)return;channel=transport().channel(`caisse-${state.session.user.id}`);for(const table of ['caisse_services','caisse_service_closures','caisse_access','caisse_products','caisse_product_order','caisse_tables','caisse_clients','caisse_orders','caisse_order_lines','caisse_payments','caisse_events','caisse_table_sessions','dipsy_reservations'])channel.on('postgres_changes',{event:'*',schema:'public',table},()=>{clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>void refresh(),200);});channel.subscribe(status=>{realtimeReady=status==='SUBSCRIBED';if(realtimeReady){void refresh();}else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status)&&state.mode==='live'){emit({connection:navigator.onLine?'error':'offline',error:'La liaison temps réel est interrompue. Reconnexion automatique…'});}});}
+function subscribe(){if(channel||!state.session)return;channel=transport().channel(`caisse-${state.session.user.id}`);for(const table of ['caisse_services','caisse_service_closures','caisse_access','caisse_products','caisse_product_order','caisse_tables','caisse_clients','caisse_orders','caisse_order_lines','caisse_payments','caisse_payment_reversals','caisse_backup_jobs','caisse_events','caisse_table_sessions','dipsy_reservations'])channel.on('postgres_changes',{event:'*',schema:'public',table},()=>{clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>void refresh(),200);});channel.subscribe(status=>{realtimeReady=status==='SUBSCRIBED';if(realtimeReady){void refresh();}else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status)&&state.mode==='live'){emit({connection:navigator.onLine?'error':'offline',error:'La liaison temps réel est interrompue. Reconnexion automatique…'});}});}
 export async function refresh(){
  // Coalesce reads, with at most one follow-up for callers arriving during a read.
  // Realtime events must never keep an acknowledgement waiting indefinitely.
@@ -100,7 +107,7 @@ export async function refresh(){
    await saveCache(user,data as Snapshot);if(gen!==generation)return;
    const bound=await bindLegacyOperations(state.pending,data as Snapshot);if(gen!==generation)return;
    const rejected=bound.find(p=>p.status!=='queued');const queued=state.pending.some(p=>p.status==='queued');const retryError=queued&&state.error;
-   emit({data:data as Snapshot,pending:bound,selectedServiceId:selectedFor(data as Snapshot,user),lastSync:(data as Snapshot).server_time||new Date().toISOString(),connection:rejected||retryError?'error':queued?'syncing':realtimeReady?'connected':'connecting',error:rejected?readableError(rejected.error||'Une opération doit être corrigée.'):retryError||''});
+   emit({confirmedSnapshot:true,data:data as Snapshot,pending:bound,selectedServiceId:selectedFor(data as Snapshot,user),lastSync:(data as Snapshot).server_time||new Date().toISOString(),connection:rejected||retryError?'error':queued?'syncing':realtimeReady?'connected':'connecting',error:rejected?readableError(rejected.error||'Une opération doit être corrigée.'):retryError||''});
   }catch(e){if(gen===generation)emit({connection:navigator.onLine?'error':'offline',error:readableError((e as Error).message)});}
  })().finally(()=>{refreshPromise=null;});
  return refreshPromise;
@@ -109,7 +116,7 @@ export async function submit(kind:string,entityId:string,baseVersion:number,payl
  if(state.pending.some(p=>p.entityId===entityId))throw new Error('Une opération est déjà en attente pour cet élément. Vérifiez la synchronisation.');
  const actor=state.mode==='demo'?demoActor:state.session?.user.id;if(!actor)throw new Error('Connectez-vous avant de continuer.');
  const serviceId=operationService(state.data,{kind,entityId,payload})||(scopedKinds.has(kind)?state.selectedServiceId:null);
- if(state.data.schema_version===2&&scopedKinds.has(kind)){if(!serviceId)throw Error(readableError('SERVICE_REQUIRED'));if(state.data.services?.some(s=>s.id===serviceId&&s.status==='closed'))throw Error(readableError('SERVICE_CLOSED'));}
+ if((state.data.schema_version||0)>=2&&scopedKinds.has(kind)){if(!serviceId)throw Error(readableError('SERVICE_REQUIRED'));if(state.data.services?.some(s=>s.id===serviceId&&s.status==='closed'))throw Error(readableError('SERVICE_CLOSED'));}
  const op:Operation={serviceId,id:crypto.randomUUID(),actor,kind,entityId,baseVersion,payload,deviceId:deviceId(),status:'queued',createdAt:new Date(Math.max(Date.now(),...state.pending.map(p=>new Date(p.createdAt).getTime()+1))).toISOString()};
  if(state.mode==='demo'){emit({data:applyDemo(state.data,op)});notify('Démo · modification enregistrée localement');return 'confirmed';}
  // Await the durable IndexedDB transaction before any HTTP request.
@@ -130,8 +137,8 @@ export async function flush(){
   while(gen===generation&&navigator.onLine){
    const op=state.pending.find(p=>p.status==='queued'&&p.actor===user&&!attempted.has(p.id)&&!state.pending.some(parent=>parent.id!==p.id&&(parent.kind==='create_service'&&parent.entityId===p.serviceId||p.kind==='save_order'&&parent.kind==='save_table'&&parent.entityId===p.payload.table_id)));if(!op)break;attempted.add(op.id);
    try{
-    if(state.data.schema_version===2&&scopedKinds.has(op.kind)&&!op.serviceId){emit({connection:'error',error:'Une ancienne opération attend son rattachement à un service. Ouvrez la synchronisation.'});continue;}
-    emit({connection:'syncing',error:''});const {error}=await transport().rpc(state.data.schema_version===2?'caisse_apply_service_operation':'caisse_apply_operation',state.data.schema_version===2?{op:wireOperation(op),service_id:op.serviceId||null}:{op:wireOperation(op)}).abortSignal(AbortSignal.timeout(12000));if(error)throw error;
+    if((state.data.schema_version||0)>=2&&scopedKinds.has(op.kind)&&!op.serviceId){emit({connection:'error',error:'Une ancienne opération attend son rattachement à un service. Ouvrez la synchronisation.'});continue;}
+    emit({connection:'syncing',error:''});const {error}=await transport().rpc((state.data.schema_version||0)>=2?'caisse_apply_service_operation':'caisse_apply_operation',(state.data.schema_version||0)>=2?{op:wireOperation(op),service_id:op.serviceId||null}:{op:wireOperation(op)}).abortSignal(AbortSignal.timeout(12000));if(error)throw error;
     // Confirmation precedes removing the outbox entry. A crash replays the same key.
     await deleteOperation(user,op.id);if(gen!==generation)return;emit({pending:state.pending.filter(p=>p.id!==op.id)});
    }catch(e){
@@ -152,7 +159,7 @@ export async function flush(){
  return flushPromise;
 }
 export async function dismissOperation(id:string,onArchived?:()=>void){if(!state.session)return;const op=state.pending.find(p=>p.id===id);if(!op||op.status==='queued')throw new Error('Une opération sans confirmation ne peut pas être supprimée. Reconnectez-vous pour vérifier son état.');await archiveOperation(state.session.user.id,op);onArchived?.();emit({pending:state.pending.filter(p=>p.id!==id)});await refresh();}
-export function enterDemo(){if(state.pending.some(p=>p.status==='queued')){notify('Synchronisez les opérations en attente avant de changer de mode.');return;}++generation;channel?.unsubscribe();channel=null;const data=demoSnapshot();emit({selectedServiceId:defaultService(data.services||[])?.id||null,mode:'demo',session:null,publicAccess:false,role:'admin',data,pending:[],connection:'connected',error:'',lastSync:null});}
+export function enterDemo(){if(state.pending.some(p=>p.status==='queued')){notify('Synchronisez les opérations en attente avant de changer de mode.');return;}++generation;channel?.unsubscribe();channel=null;const data=demoSnapshot();emit({confirmedSnapshot:true,selectedServiceId:defaultService(data.services||[])?.id||null,mode:'demo',session:null,publicAccess:false,role:'admin',data,pending:[],connection:'connected',error:'',lastSync:null});}
 export async function logout(){if(state.pending.some(p=>p.status==='queued'))throw new Error('Des opérations attendent encore la confirmation du serveur. Synchronisez avant de vous déconnecter.');const user=state.session?.user.id;if(user){await clearCache(user);localStorage.removeItem(`dipsy-role-${user}`);}++generation;channel?.unsubscribe();channel=null;await supabase.auth.signOut();emit({mode:'login',session:null,publicAccess:false,role:null,data:emptySnapshot(),pending:[],error:'',connection:'connecting'});}
 export function leaveDemo(){if(publicAvailable){void connectPublic();return;}void bootstrap();}
 export function startEngine(){if(started)return;started=true;checkingPublic=true;

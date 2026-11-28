@@ -1,0 +1,15 @@
+// GitHub's ephemeral OIDC identity only. No Supabase password, service key or decryption key.
+import fs from'node:fs/promises';import path from'node:path';import crypto from'node:crypto';
+const endpoint='https://wseewiaaygyzkalpslee.supabase.co/functions/v1/caisse-backup',audience='dipsy-caisse-encrypted-backups';const directory=process.env.CAISSE_BACKUP_DIR||'.backup-output';const manifest=path.join(directory,'manifest.json');
+async function identity(){const url=process.env.ACTIONS_ID_TOKEN_REQUEST_URL,secret=process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN;if(!url||!secret)throw Error('GitHub OIDC is required. Run the backup workflow on main.');const target=new URL(url);target.searchParams.set('audience',audience);const r=await fetch(target,{headers:{Authorization:'Bearer '+secret}});if(!r.ok)throw Error('OIDC identity unavailable');const d=await r.json();if(typeof d.value!=='string')throw Error('OIDC identity invalid');return d.value;}
+async function call(body){const token=await identity();const response=await fetch(endpoint,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(90000)});if(!response.ok)throw Error('Backup worker unavailable ('+response.status+')');return await response.json();}
+async function output(key,value){if(process.env.GITHUB_OUTPUT)await fs.appendFile(process.env.GITHUB_OUTPUT,`${key}=${value}\n`);}
+const action=process.argv[2]||'pull';
+if(action==='pull'){
+ await fs.mkdir(directory,{recursive:true,mode:0o700});const jobs=[];let errors=0;
+ try{for(let n=0;n<10;n++){const job=await call({action:'pull'});if(job.empty)break;if(job.failed){errors++;continue;}if(!/^[-a-f0-9]{36}$/.test(job.id)||!/^\w{64}$/.test(job.sha256)||typeof job.ciphertext!=='string')throw Error('Backup metadata invalid');const bytes=Buffer.from(job.ciphertext,'base64');const hash=crypto.createHash('sha256').update(bytes).digest('hex');if(hash!==job.sha256){await call({action:'fail',id:job.id});throw Error('Encrypted backup checksum mismatch');}await fs.writeFile(path.join(directory,job.id+'.pgp'),bytes,{mode:0o600});await fs.writeFile(path.join(directory,job.id+'.sha256'),hash+'  '+job.id+'.pgp\n',{mode:0o600});jobs.push({id:job.id,kind:job.kind,service_id:job.service_id,created_at:job.created_at,sha256:hash,plain_sha256:job.plain_sha256});}}
+ catch(e){errors++;console.error(e.message);}
+ await fs.writeFile(manifest,JSON.stringify({format:'dipsy-encrypted-backups-v1',jobs},null,2),{mode:0o600});await output('count',jobs.length);console.log(jobs.length+' encrypted backup(s), checksums verified.');if(errors)process.exitCode=1;
+}else if(action==='ack'){
+ const artifact=process.env.CAISSE_ARTIFACT_ID;if(!/^\d+$/.test(artifact||''))throw Error('Artifact upload not confirmed');const{jobs}=JSON.parse(await fs.readFile(manifest,'utf8'));for(const j of jobs)await call({action:'ack',id:j.id,sha256:j.sha256,artifact_id:artifact});console.log(jobs.length+' external backup(s) confirmed.');
+}else throw Error('Unknown backup action');

@@ -1,57 +1,76 @@
-/* The ticket has one scroll area. Lines never have their own clipped viewport. */
-.ticket,.ticket.mobile-open{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scroll-padding-top:85px;scroll-padding-bottom:280px}
-.ticket>.ticket-heading{position:sticky;top:0;z-index:3;flex-shrink:0;background:#fff}
-.ticket>.ticket-details,.ticket>.ticket-items-heading{flex-shrink:0}
-.ticket .ticket-lines,.ticket.mobile-open .ticket-lines{flex:1 0 auto;min-height:180px;max-height:none;overflow:visible;padding:0 16px}
-.ticket-lines .ticket-list-caption{font-size:11px;padding-top:12px}
+/* One scrolling body, with a fixed heading and a fixed total/payment bar. */
+.ticket,.ticket.mobile-open{flex-direction:column;overflow:hidden;min-height:0}
+.ticket>.ticket-heading,.ticket.mobile-open>.ticket-heading{position:relative;top:auto;z-index:2;flex-shrink:0;background:#fff;padding:10px 14px}
+.ticket-title>div{min-width:0}.ticket-title h2{overflow-wrap:anywhere;font-size:17px}
+.ticket-body{min-height:0;flex:1 1 auto;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scroll-padding:8px}
+.ticket .ticket-lines,.ticket.mobile-open .ticket-lines{min-height:0;max-height:none;overflow:visible;flex:none;padding:0 14px}
+.ticket-lines .ticket-list-caption{font-size:10px;padding:8px 0 4px}
 .ticket-details{border-bottom:1px solid var(--line);background:#fcfdf9}
-.ticket-details>summary{list-style:none;margin:0;padding:10px 16px;min-height:48px;display:flex;align-items:center;gap:10px;font-size:13px;color:#5d6f61;cursor:pointer}
-.ticket-details>summary::-webkit-details-marker{display:none}
-.ticket-details>summary>strong{margin-left:auto;text-align:right;overflow-wrap:anywhere;min-width:0;font-size:13px;color:var(--ink)}
-.ticket-details>summary>span,.ticket-details>summary>svg{flex-shrink:0}
-.ticket-details[open]>summary>svg{transform:rotate(180deg)}
-.ticket-details .ticket-context{border:0;padding-top:0}
-.ticket-items-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 16px;border-bottom:1px solid var(--line);background:#fff}
-.ticket-items-heading>strong{font-size:12px;font-weight:500;color:#637564}
-.ticket-items-heading .btn{font-size:13px;min-height:44px;padding:8px 10px;white-space:normal}
-.ticket .ticket-bottom{flex-shrink:0;position:sticky;bottom:0;z-index:2;background:#fff}
-.ticket-line{align-items:flex-start;gap:12px;padding:14px 0}
-.line-description{flex:1;min-width:0}
-.line-description>strong{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;display:block;-webkit-line-clamp:unset;font-size:15px;line-height:1.5}
-.line-description>small{display:block;overflow-wrap:anywhere;line-height:1.5;margin-top:3px;font-size:12px;color:#6b7b69}
-.line-description>span{font-size:12px;line-height:1.5;color:#6b7b69}
-.ticket-line>strong{flex-shrink:0;font-size:15px;line-height:1.5}
-.ticket-line-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px}
-.ticket-line-actions .quantity-control{margin:0}
-.ticket-line-actions .line-correction{min-height:44px;margin:0;padding:4px 6px;font-size:12px;gap:6px}
-.ticket .ticket-line-actions .line-correction{font-size:0;gap:0;min-width:44px;justify-content:center}
-.ticket .ticket-tax-summary{display:flex;gap:12px;justify-content:space-between}
-.ticket-tax-summary .subtotal{display:block;line-height:1.5;font-size:12px;margin-bottom:0}
-.ticket-tax-summary .subtotal>span{display:block}.ticket-tax-summary .subtotal>span:last-child{font-weight:600;color:#4c604d}
-.full-ticket-lines .ticket-line{padding:18px 0}
-.full-ticket-lines .line-description>strong{font-size:18px}
-.full-ticket-lines .line-description>span,.full-ticket-lines .line-description>small{font-size:14px}
-.full-ticket-lines .ticket-line>strong{font-size:18px}
-.full-ticket-lines .quantity-control{height:48px;gap:0}
-.full-ticket-lines .quantity-control>button{min-width:48px;min-height:48px}
-.full-ticket-lines .quantity-control b{min-width:32px;font-size:16px}
-.full-ticket-lines .line-correction{font-size:14px;min-height:48px}
-.full-ticket-totals{margin:20px 0;padding:18px;background:#f1f5eb;border-radius:12px}
-.full-ticket-totals>div{display:flex;justify-content:space-between;gap:16px;padding:8px 0;font-size:15px}
-.full-ticket-totals strong{white-space:nowrap}
-.full-ticket-totals .full-ticket-total{border-top:1px solid #dce5d2;margin-top:8px;padding-top:16px;font-size:22px}
-.full-ticket-totals+.fine-print{margin:16px 0}
+.ticket-details>summary{list-style:none;margin:0;padding:8px 14px;min-height:44px;display:flex;align-items:center;gap:8px;font-size:12px;color:#5d6f61;cursor:pointer}
+.ticket-details>summary::-webkit-details-marker{display:none}.ticket-details>summary>strong{margin-left:auto;text-align:right;overflow-wrap:anywhere;min-width:0;font-size:13px;color:var(--ink)}
+.ticket-details>summary>span,.ticket-details>summary>svg{flex-shrink:0}.ticket-details[open]>summary>svg{transform:rotate(180deg)}
+.ticket-details .ticket-context{border:0;padding-top:0}.ticket-extra-details{padding:0 14px 12px}
+.ticket-extra-details .ticket-tax-summary{display:flex;gap:12px;justify-content:space-between}.ticket-extra-details .subtotal{display:flex;flex-direction:column;gap:3px;font-size:12px}
+.ticket-items-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 14px;border-bottom:1px solid var(--line);background:#fff}
+.ticket-items-heading>strong{font-size:12px;font-weight:500;color:#637564}.ticket-items-heading .btn{font-size:12px;min-height:44px;padding:8px 10px;white-space:normal}
+.ticket-line{display:block;min-width:0;padding:8px 0;border-bottom:1px solid #e9eee5}
+.ticket-line-top{display:flex;align-items:flex-start;gap:10px;justify-content:space-between;min-width:0}
+.line-name{font-size:14px;line-height:1.4;font-weight:600;white-space:normal;overflow-wrap:anywhere;min-width:0}
+.line-total{font-size:14px;line-height:1.4;white-space:nowrap;flex-shrink:0}
+.ticket-line-bottom{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px}
+.line-description{min-width:0;flex:1}.line-description>small,.line-description>span{display:block;font-size:11px;line-height:1.35;color:#6b7b69;overflow-wrap:anywhere;margin:0}
+.ticket-line-actions{display:flex;align-items:center;gap:4px;flex-shrink:0;margin:0}
+.ticket-line-actions .quantity-control,.ticket.mobile-open .ticket-line-actions .quantity-control{margin:0;height:44px;gap:0}
+.ticket-line-actions .quantity-control>button,.ticket.mobile-open .ticket-line-actions .quantity-control>button{min-width:44px;width:44px;min-height:44px}
+.ticket-line-actions .quantity-control b{min-width:24px;font-size:14px}
+.ticket-line-actions .line-correction{min-height:44px;min-width:36px;padding:4px;margin:0;justify-content:center;gap:0}
+.ticket-line-actions .line-correction>span{display:none}
+.ticket .ticket-bottom,.ticket.mobile-open .ticket-bottom{position:relative;bottom:auto;z-index:2;flex:none;background:#fff;padding:10px 14px;border-top:1px solid #dce4ce}
+.ticket-bottom:before,.ticket-bottom:after{display:none}
+.ticket .ticket-total,.ticket.mobile-open .ticket-total{margin:0 0 8px}.ticket-total strong{font-size:27px}
+.ticket .ticket-bottom>.btn,.ticket.mobile-open .ticket-bottom>.btn{min-height:48px;font-size:14px;white-space:normal;line-height:1.3;padding:10px 12px}
+.ticket .ticket-saved,.ticket.mobile-open .ticket-saved{font-size:10px;line-height:1.3;margin-top:6px;padding-top:0;border:0;min-height:13px}
+.ticket-error-jump{font-size:12px;color:var(--green);text-decoration:underline;min-height:44px;width:100%;margin-top:4px}
+.ticket .ticket-body>.operation-notice,.ticket .ticket-body>.form-error{margin:10px}
+.ticket .empty,.ticket.mobile-open .empty{padding:20px 12px}.ticket .empty-icon{display:none}
+/* True full-screen reader on every device, independent of the narrow ticket column. */
+.modal.full-screen{position:fixed;left:env(safe-area-inset-left,0px);right:env(safe-area-inset-right,0px);top:var(--app-top,0px);bottom:auto;transform:none;margin:0;width:calc(100% - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px));max-width:none;height:var(--app-height,100dvh);max-height:var(--app-height,100dvh);padding:max(8px,env(safe-area-inset-top,0px)) 0 0;border:0;border-radius:0;overflow:hidden}
+.modal.full-screen[open]{display:flex;flex-direction:column}
+.modal.full-screen .modal-top{position:relative;top:auto;flex:none;z-index:2;margin:0;padding:10px 20px;border-bottom:1px solid var(--line);align-items:center}
+.modal.full-screen .modal-top h2{font-size:22px}.modal.full-screen .modal-top p{font-size:13px;margin-top:4px;line-height:1.4}
+.full-ticket-body{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:10px max(20px,calc((100% - 1100px)/2));scroll-padding-block:12px}
+.full-ticket-tools{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px;font-size:13px;color:#617366}
+.full-ticket-tools .btn{min-height:44px;font-size:13px}
+.full-ticket-lines .ticket-line{padding:8px 0}.full-ticket-lines .line-name,.full-ticket-lines .line-total{font-size:16px;line-height:1.4}
+.full-ticket-lines .line-description>span,.full-ticket-lines .line-description>small{font-size:12px;display:inline;margin-right:12px}
+.ticket-line-reading .ticket-line-bottom{margin-top:3px}.full-ticket-lines .line-correction>span{display:inline}.full-ticket-lines .line-correction{font-size:13px;gap:6px}
+.full-ticket-totals{margin:20px 0;padding:14px;background:#f1f5eb;border-radius:10px}
+.full-ticket-totals>div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;font-size:14px;flex-wrap:wrap}
+.full-ticket-fixed-footer{flex:none;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 20px;align-items:center;background:#fff;border-top:1px solid #dce4ce;padding:12px max(20px,calc((100% - 1100px)/2)) max(12px,env(safe-area-inset-bottom,0px))}
+.full-ticket-fixed-footer>div{display:flex;flex-direction:column;gap:3px;font-size:13px}.full-ticket-fixed-footer strong{font-size:29px;font-family:Manrope,sans-serif}
+.full-ticket-fixed-footer>.btn{min-height:50px;font-size:16px;white-space:normal}.full-ticket-fixed-footer>small{grid-column:1/-1;font-size:11px;color:#667860}
 @media(min-width:951px) and (max-width:1366px){
- .service-screen:has(.ticket-has-lines) .service-header{padding-block:8px}
- .service-screen:has(.ticket-has-lines) .service-header .eyebrow,.service-screen:has(.ticket-has-lines) .service-header p{display:none}
- .service-screen:has(.ticket-has-lines) .service-header h1{font-size:23px;margin:0}
- .service-screen:has(.ticket-has-lines) .service-snapshot{padding:8px 12px;gap:4px}
- .service-screen:has(.ticket-has-lines) .service-snapshot>div{display:none}
+ .service-screen .service-header{padding-block:8px}.service-screen .service-header .eyebrow,.service-screen .service-header p,.service-screen .service-snapshot>div{display:none}
+ .service-screen .service-header h1{font-size:22px;margin:0}.service-screen .service-snapshot{padding:8px 12px;gap:3px}
 }
 @media(max-width:700px){
- .ticket.mobile-open .line-description>strong{font-size:15px;line-height:1.5}
- .ticket.mobile-open .line-description>span{font-size:12px}
- .ticket-items-heading{padding-inline:16px}.ticket-items-heading .btn{font-size:12px}
- .full-ticket-lines .line-description>strong,.full-ticket-lines .ticket-line>strong{font-size:16px}
- .full-ticket-totals>div{font-size:14px}.full-ticket-totals .full-ticket-total{font-size:20px}
+ .ticket.mobile-open .line-name,.ticket.mobile-open .line-total{font-size:14px}.ticket.mobile-open .line-description>span,.ticket.mobile-open .line-description>small{font-size:11px}
+ .ticket-title h2{font-size:17px}.ticket.mobile-open .ticket-title h2{font-size:17px}
+ .modal.full-screen .modal-top{padding:10px 14px}.modal.full-screen .modal-top h2{font-size:20px}
+ .full-ticket-body{padding-inline:14px}.full-ticket-tools{font-size:12px}.full-ticket-tools .btn{font-size:12px;max-width:170px}
+ .full-ticket-lines .line-name,.full-ticket-lines .line-total{font-size:15px}.full-ticket-lines .line-description>small{display:block}
+ .full-ticket-fixed-footer{padding-inline:14px;gap:6px 12px}.full-ticket-fixed-footer>.btn{font-size:13px;max-width:220px}.full-ticket-fixed-footer strong{font-size:25px}
+}
+
+/* Fill the available desktop height as on landscape tablets. Keep portrait drawers hidden until opened. */
+@media(min-width:951px){
+ .service-screen{height:var(--app-height,100dvh);min-height:0;overflow:hidden}
+ .service-screen .app-main{min-height:0;height:100%;overflow:hidden}
+ .service-screen .topbar,.service-screen .service-header,.service-screen .demo-banner,.service-screen .offline-banner{flex-shrink:0}
+ .service-screen .workspace-commands{min-height:0;display:flex;flex-direction:column}
+ .workspace-commands>.commands-workspace:not([hidden]){min-height:0;flex:1;display:flex;flex-direction:column}
+ .commands-layout{min-height:0;flex:1}
+ .catalog-area{min-height:0;max-height:100%;overflow-y:auto;overscroll-behavior:contain}
+ .ticket{height:100%;max-height:100%;position:relative;top:auto}
+ .service-screen .app-footer{display:none}
 }

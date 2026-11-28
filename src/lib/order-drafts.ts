@@ -1,9 +1,9 @@
 import type {Line,Order,Snapshot,Operation} from './domain';
 import {readableError} from './domain';
-export interface Draft {id:string;version:number;table_id:string;client_id:string;label:string;lines:Line[];status:'open'|'due';edited:boolean;revision:number;saveError?:string;submitted?:boolean;sentRevision?:number}
+export interface Draft {service_id?:string;id:string;version:number;table_id:string;client_id:string;label:string;lines:Line[];status:'open'|'due';edited:boolean;revision:number;saveError?:string;submitted?:boolean;sentRevision?:number}
 export interface DraftBook {selected:string;drafts:Record<string,Draft>}
-export const freshDraft=(table_id=''):Draft=>({id:crypto.randomUUID(),version:0,table_id,client_id:'',label:'',lines:[],status:'open',edited:false,revision:0});
-export function orderDraft(s:Snapshot,o:Order):Draft{return {id:o.id,version:o.version,table_id:o.table_id||'',client_id:o.client_id||'',label:o.label,lines:s.lines.filter(l=>l.order_id===o.id),status:o.status==='due'?'due':'open',edited:false,revision:0};}
+export const freshDraft=(table_id='',service_id?:string):Draft=>({service_id,id:crypto.randomUUID(),version:0,table_id,client_id:'',label:'',lines:[],status:'open',edited:false,revision:0});
+export function orderDraft(s:Snapshot,o:Order):Draft{return {service_id:o.service_id,id:o.id,version:o.version,table_id:o.table_id||'',client_id:o.client_id||'',label:o.label,lines:s.lines.filter(l=>l.order_id===o.id),status:o.status==='due'?'due':'open',edited:false,revision:0};}
 // Rebase an acknowledgement only over the exact draft that was sent. New edits survive.
 export function acknowledgeDraft(current:Draft,sent:Draft,confirmed:Draft):Draft{
  return current.revision===sent.revision?confirmed:{...current,version:confirmed.version,submitted:false};
@@ -24,4 +24,23 @@ export function reconcileDraft(draft:Draft,snapshot:Snapshot,pending:Operation[]
  if(!order||order.version===draft.version||pending.some(p=>p.entityId===draft.id)||draft.edited&&!draft.submitted)return draft;
  const confirmed=orderDraft(snapshot,order);
  return draft.edited?acknowledgeDraft(draft,{...draft,revision:draft.sentRevision??draft.revision},confirmed):confirmed;
+}
+
+// Import the old device book without deleting it or copying a draft into two services.
+export function serviceDraftKey(scope:string,serviceId:string){return `dipsy-order-book-v3-${scope}-${serviceId}`;}
+export function readServiceDraftBook(scope:string,serviceId:string,snapshot:Snapshot,pending:Operation[],legacyScope=scope):DraftBook{
+ const key=serviceDraftKey(scope,serviceId);const saved=localStorage.getItem(key)?readDraftBook(key):null;
+ const old=readDraftBook(`dipsy-order-book-v2-${legacyScope}`,`dipsy-draft-${legacyScope}`);const drafts:Record<string,Draft>={};
+ for(const d of Object.values(old.drafts)){
+  const order=snapshot.orders.find(o=>o.id===d.id),table=snapshot.tables.find(t=>t.id===d.table_id),op=pending.find(p=>p.entityId===d.id);
+  if(saved?.drafts[d.id]||!order&&!d.lines.length||op&&!op.serviceId&&!order&&!table?.service_id)continue;
+  const marker=`dipsy-draft-service-${scope}-${d.id}`;const target=order?.service_id||table?.service_id||op?.serviceId||localStorage.getItem(marker)||serviceId;
+  if(target!==serviceId)continue;localStorage.setItem(marker,serviceId);
+  drafts[d.id]=order?(d.edited?{...d,service_id:serviceId,table_id:order.table_id||'',client_id:order.client_id||''}:orderDraft(snapshot,order)):{...d,service_id:serviceId};
+ }
+ if(saved)return {selected:saved.selected,drafts:{...drafts,...saved.drafts}};
+ const selected=drafts[old.selected]?old.selected:Object.keys(drafts)[0];if(selected)return {selected,drafts};const d=freshDraft('',serviceId);return {selected:d.id,drafts:{[d.id]:d}};
+}
+export function hasUnconfirmedServiceDrafts(scope:string,serviceId:string,snapshot:Snapshot){
+ try{const raw=localStorage.getItem(serviceDraftKey(scope,serviceId));if(!raw)return false;const book=JSON.parse(raw) as DraftBook;return Object.values(book.drafts).some(d=>(d.edited||d.submitted||!snapshot.orders.some(o=>o.id===d.id))&&d.lines.length>0);}catch{return true;}
 }

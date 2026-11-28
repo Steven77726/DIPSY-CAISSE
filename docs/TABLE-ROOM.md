@@ -6,11 +6,15 @@ Dans Commandes, « Créer une table » ajoute une table propre à la caisse. Sé
 
 ## Couleurs et cycle
 
-- Gris : libre ou ticket en préparation, service pas encore lancé.
-- Vert : commande validée, service lancé ; un versement partiel conserve le vert.
-- Rouge : ticket intégralement payé, occupation conservée jusqu’au clic sur « Libérer la table ».
+- Vert : table libre, immédiatement disponible.
+- Rouge : ticket en préparation, table occupée.
+- Orange : commande validée, restant à encaisser ; un versement partiel conserve l’orange.
 
-La libération clôture l’occupation et retire le carré de « Vos tables » en archivant la table (`active=false`). Elle ne supprime ni commande, ni article, ni TVA, ni paiement. Une nouvelle table peut reprendre le même nom avec un nouvel identifiant, sans changer les anciens tickets. L’historique reste accessible via les encaissements réglés. Les annulations sans paiement clôturent leur occupation avec leur historique.
+Les filtres Toutes, Libres, Occupées et À encaisser suivent le service sélectionné. Le compteur donne les tables disponibles, en écartant aussi une saisie locale ou une création non confirmée. Les mises à jour des autres appareils arrivent par Supabase Realtime.
+
+Le règlement intégral clôture automatiquement l’occupation et conserve la table active. Une nouvelle commande sur cette table reçoit un nouvel UUID : le ticket précédent et ses paiements restent intacts. « Anciens tickets » sur une table permet de retrouver les tickets du service, leur détail et leurs règlements. Les annulations sans paiement libèrent aussi l’occupation.
+
+Le retrait volontaire « Supprimer » reste une opération distincte, avec confirmation écrite ; il archive le carré sans effacer son ticket, même impayé. Le solde reste accessible dans Encaissement.
 
 ## Enregistrement automatique et concurrence
 
@@ -20,10 +24,11 @@ Les états de couleur proviennent de `caisse_snapshot()` confirmé par Supabase.
 
 `caisse_table_sessions` conserve l’occupation et son ticket. Un index unique partiel interdit deux occupations actives pour la même table. Les opérations de table sont sérialisées avec les commandes et paiements ; la libération vérifie à la fois la version d’occupation, celle du ticket et son solde exact. Les RPC contrôlent les droits, les écritures REST directes restent interdites et RLS filtre les lectures. Aucun secret serveur n’est envoyé au navigateur.
 
-## Vérification
+## Services et vérification
 
-Treize contrôles PostgreSQL couvrent création, renommage, occupation unique, retrait du dernier article, lancement, paiements partiels, clôture rouge, libération idempotente, nouveau service et restauration. Un test de mise à niveau conserve un ancien ticket payé et vérifie le raccordement de la RPC après migration. Les tests de brouillons couvrent le changement de table, la relecture locale, les réponses tardives et les trois couleurs. Les tests existants de TVA, articles, droits, paiement et passerelle restent actifs.
+Chaque service possède ses propres UUID de tables. Copier une salle vers un autre service crée de nouvelles tables vides, avec une référence d’origine, sans déplacer les tickets. Les libellés peuvent être identiques dans deux services. Les tables historiques sont réparties par date lors de la migration, avec conservation de leur identifiant d’origine.
 
+`test:services` vérifie le cycle actuel (occupation, attente, paiement partiel/intégral, libération automatique, réemploi, isolation et clôture). Les anciens tests de salle vérifient également les contrats historiques avant la migration des services. Les tickets existants et paiements ne sont jamais supprimés.
 
 ## Retirer n’importe quelle table de la salle
 

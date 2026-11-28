@@ -23,7 +23,8 @@ export default function PaymentModal({order,onClose}:{order:Order;onClose:()=>vo
  const balancePanel=useRef<HTMLDivElement>(null);
  const operation=pending.find(p=>p.entityId===order.id);
  const stale=current.version!==acceptedVersion;
- const closed=current.status==='paid'||current.status==='cancelled';
+ const serviceClosed=data.services?.some(s=>s.id===current.service_id&&s.status==='closed');
+ const closed=current.status==='paid'||current.status==='cancelled'||serviceClosed;
  const settled=current.status==='paid'&&balance===0;
  const locked=busy||!!operation||!!attempt||stale;
  const cents=parseCents(amount);

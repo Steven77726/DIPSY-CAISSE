@@ -1,5 +1,5 @@
 import type {Snapshot,Product,Line,Operation,Order} from './domain';
-import {categories,emptySnapshot,netCents,orderTotal,orderPaid} from './domain';
+import {categories,emptySnapshot,netCents,orderTotal,orderPaid,parisDay,accounting} from './domain';
 const uid=(n:number)=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 export const demoActor=uid(9999);
 export function demoSnapshot():Snapshot{
@@ -23,24 +23,33 @@ export function demoSnapshot():Snapshot{
  order(22,3,'cancelled',100,[[0,1]]);
  const partial=s.orders.find(o=>o.number===1042)!;s.payments.push({id:uid(5000),order_id:partial.id,operation_id:uid(5001),method:'cash',amount_cents:2000,created_at:ago(20),created_by:demoActor});
  s.table_sessions=[];for(const t of s.tables){const o=s.orders.filter(o=>o.table_id===t.id).sort((a,b)=>b.created_at.localeCompare(a.created_at))[0];if(o&&o.status!=='cancelled')s.table_sessions.push({id:crypto.randomUUID(),table_id:t.id,order_id:o.id,launched_at:o.created_at,released_at:null,version:1,created_by:demoActor,created_at:o.created_at,updated_at:o.created_at});}
+ s.schema_version=2;s.services=[{id:uid(8000),name:'Soirée de démonstration',business_date:parisDay(),status:'open',version:1,created_at:now.toISOString()}];s.service_closures=[];
+ s.tables.forEach(t=>t.service_id=uid(8000));s.orders.forEach(o=>o.service_id=uid(8000));s.payments.forEach(p=>p.service_id=uid(8000));s.table_sessions.forEach(x=>x.service_id=uid(8000));s.table_sessions.forEach(x=>{if(s.orders.find(o=>o.id===x.order_id)?.status==='paid')x.released_at=now.toISOString();});
  s.access=[{email:'demo@dipsy.fr',name:'Steven',role:'admin',active:true,version:1}];
  s.events=s.orders.map(o=>({id:crypto.randomUUID(),operation_id:crypto.randomUUID(),order_id:o.id,kind:'save_order',created_at:o.created_at,before_state:null,after_state:{order:o}}));
  return s;
 }
 export function applyDemo(s:Snapshot,op:Operation):Snapshot{
- const next=structuredClone(s);const p=op.payload as any;const existing=next.orders.find(o=>o.id===op.entityId);
- if(op.kind==='reorder_products'){
+ const next=structuredClone(s);const p=op.payload as any;const sid=op.serviceId||p.service_id;const service=next.services?.find(v=>v.id===sid);if(service?.status==='closed'&&['save_table','save_order','pay','cancel_order','correct_line','launch_service','release_table','archive_table'].includes(op.kind))throw Error('SERVICE_CLOSED');const existing=next.orders.find(o=>o.id===op.entityId);
+ if(op.kind==='create_service'){
+ const now=new Date().toISOString();(next.services||=[]).push({id:op.entityId,name:p.name,business_date:p.business_date,status:'open',version:1,created_at:now});
+ if(p.copy_from)next.tables.push(...next.tables.filter(t=>t.service_id===p.copy_from&&t.active).map(t=>({...t,id:crypto.randomUUID(),origin_table_id:t.id,service_id:op.entityId,version:1})));
+ }else if(op.kind==='close_service'){
+ const v=next.services?.find(v=>v.id===op.entityId);if(!v||v.version!==op.baseVersion)throw Error('VERSION_CONFLICT');if(next.orders.some(o=>o.service_id===v.id&&['open','due'].includes(o.status)))throw Error('SERVICE_HAS_OPEN_ORDERS');if(!['clôturer','cloturer'].includes(p.confirmation))throw Error('SERVICE_CONFIRMATION_REQUIRED');
+ const ids=new Set(next.orders.filter(o=>o.service_id===v.id).map(o=>o.id));const data={orders:next.orders.filter(o=>ids.has(o.id)),lines:next.lines.filter(l=>ids.has(l.order_id)),payments:next.payments.filter(p=>ids.has(p.order_id)),tables:next.tables.filter(t=>t.service_id===v.id),clients:next.clients};const a=accounting({...next,...data},'0001-01-01','9999-12-31');
+ (next.service_closures||=[]).push({service_id:v.id,operation_id:op.id,closed_at:new Date().toISOString(),closed_by:demoActor,sha256:'démonstration',report:{schema_version:1,service:{...v},summary:{net:a.total.net,vat:a.total.vat,gross:a.total.gross,card:a.card,cash:a.cash,orders:data.orders.length,paid_orders:data.orders.filter(o=>o.status==='paid').length,cancelled_orders:a.cancelled.length,cancelled_gross:0,mixed_orders:a.mixedCount,rates:[...a.vats].map(([vat_bps,t])=>({vat_bps,...t})),groups:[]},data}});v.status='closed';v.closed_at=new Date().toISOString();v.version++;
+ }else if(op.kind==='reorder_products'){
   const order=next.product_order?.find(o=>o.id===op.entityId);if(!order||order.version!==op.baseVersion)throw Error('VERSION_CONFLICT');
   order.product_ids=[...p.product_ids];order.version++;
  }else if(op.kind==='save_order'){
   if(existing&&existing.version!==op.baseVersion)throw new Error('VERSION_CONFLICT');
   if(existing&&(existing.status==='paid'||existing.status==='cancelled'))throw new Error('ORDER_LOCKED');
   if(existing&&orderPaid(next,existing.id)>0)throw new Error('ORDER_HAS_PAYMENTS');
-  const now=new Date().toISOString();const o:Order=existing?{...existing,table_id:p.table_id||null,client_id:p.client_id||null,label:p.label||'',status:p.status,version:existing.version+1,updated_at:now}:{id:op.entityId,number:Math.max(1040,...next.orders.map(o=>o.number))+1,table_id:p.table_id||null,client_id:p.client_id||null,label:p.label||'',status:p.status,version:1,created_at:now,updated_at:now,created_by:demoActor};
+  const now=new Date().toISOString();const o:Order=existing?{...existing,table_id:p.table_id||null,client_id:p.client_id||null,label:p.label||'',status:p.status,version:existing.version+1,updated_at:now}:{service_id:sid,id:op.entityId,number:Math.max(1040,...next.orders.map(o=>o.number))+1,table_id:p.table_id||null,client_id:p.client_id||null,label:p.label||'',status:p.status,version:1,created_at:now,updated_at:now,created_by:demoActor};
   const old=next.lines.filter(l=>l.order_id===o.id);next.lines=next.lines.filter(l=>l.order_id!==o.id);
   p.lines.forEach((l:any)=>{const prev=old.find(x=>x.id===l.id);const prod=next.products.find(x=>x.id===l.product_id)!;const unit=prev?.unit_price_cents??prod.price_cents;const vat=prev?.vat_bps??prod.vat_bps;const total=unit*l.quantity;next.lines.push({...l,order_id:o.id,name:prev?.name??prod.name,reference:prev?.reference??prod.reference??'',unit_price_cents:unit,vat_bps:vat,accounting_group:prev?.accounting_group??prod.accounting_group,total_cents:total,net_cents:netCents(total,vat)});});
   next.orders=[o,...next.orders.filter(x=>x.id!==o.id)];
-  if(o.table_id){const sessions=next.table_sessions ||= [];const current=sessions.find(s=>s.table_id===o.table_id&&!s.released_at);if(current&&current.order_id!==o.id)throw Error('TABLE_BUSY');if(!current)sessions.push({id:crypto.randomUUID(),table_id:o.table_id,order_id:o.id,launched_at:p.status==='due'?now:null,released_at:null,version:1,created_by:demoActor,created_at:now,updated_at:now});}
+  if(o.table_id){const sessions=next.table_sessions ||= [];const current=sessions.find(s=>s.table_id===o.table_id&&!s.released_at);if(current&&current.order_id!==o.id)throw Error('TABLE_BUSY');if(!current)sessions.push({service_id:o.service_id,id:crypto.randomUUID(),table_id:o.table_id,order_id:o.id,launched_at:p.status==='due'?now:null,released_at:null,version:1,created_by:demoActor,created_at:now,updated_at:now});}
  }else if(op.kind==='launch_service'){
   if(!existing||existing.version!==op.baseVersion)throw Error('VERSION_CONFLICT');const session=next.table_sessions?.find(s=>s.order_id===existing.id&&!s.released_at);if(!session)throw Error('TABLE_SESSION_NOT_FOUND');if(!next.lines.some(l=>l.order_id===existing.id))throw Error('EMPTY_ORDER');if(['paid','cancelled'].includes(existing.status))throw Error('ORDER_LOCKED');session.launched_at=new Date().toISOString();session.version++;existing.status='due';existing.version++;
  }else if(op.kind==='archive_table'){
@@ -64,13 +73,14 @@ export function applyDemo(s:Snapshot,op:Operation):Snapshot{
   if(op.kind==='pay'){
    const amount=p.payments.reduce((n:number,x:any)=>n+x.amount_cents,0);const balance=orderTotal(next,existing.id)-orderPaid(next,existing.id);
    if(amount<=0||amount>balance)throw new Error('PAYMENT_EXCEEDS_BALANCE');
-   p.payments.forEach((x:any)=>{next.payments.push({...x,operation_id:op.id,order_id:existing.id,created_at:new Date().toISOString(),created_by:demoActor});});existing.status=amount===balance?'paid':'due';
+   p.payments.forEach((x:any)=>{next.payments.push({...x,service_id:existing.service_id,operation_id:op.id,order_id:existing.id,created_at:new Date().toISOString(),created_by:demoActor});});existing.status=amount===balance?'paid':'due';if(existing.status==='paid'){const x=next.table_sessions?.find(x=>x.order_id===existing.id&&!x.released_at);if(x){x.released_at=new Date().toISOString();x.version++;}}
   }else {if(orderPaid(next,existing.id)>0)throw new Error('ORDER_HAS_PAYMENTS');existing.status='cancelled';const session=next.table_sessions?.find(s=>s.order_id===existing.id&&!s.released_at);if(session){session.released_at=new Date().toISOString();session.version++;}}
   existing.version++;existing.updated_at=new Date().toISOString();
  }else{
   const key=({save_client:'clients',save_product:'products',save_table:'tables',save_access:'access'} as Record<string,'clients'|'products'|'tables'|'access'>)[op.kind];
   if(!key)throw new Error('UNKNOWN_OPERATION');const list=next[key] as any[];const old=list.find(x=>key==='access'?x.email===p.email:x.id===op.entityId);if((old?.version??0)!==op.baseVersion)throw new Error('VERSION_CONFLICT');
-  const value={...old,...p,id:op.entityId,version:(old?.version??0)+1,created_at:old?.created_at||new Date().toISOString()};(next as any)[key]=[value,...list.filter(x=>x!==old)];
+  const value={...old,...p,...(key==='tables'?{service_id:sid}:{}),id:op.entityId,version:(old?.version??0)+1,created_at:old?.created_at||new Date().toISOString()};(next as any)[key]=[value,...list.filter(x=>x!==old)];
  }
+ if(service&&op.kind!=='close_service')service.version++;
  next.events.unshift({id:crypto.randomUUID(),operation_id:op.id,order_id:existing?.id||(op.kind==='save_order'?op.entityId:null),kind:op.kind,created_at:new Date().toISOString(),before_state:existing?{order:s.orders.find(o=>o.id===existing.id)}:null,after_state:op.payload});return next;
 }

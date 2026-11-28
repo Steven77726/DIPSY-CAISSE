@@ -37,9 +37,9 @@ Activer **Settings → Pages → Source → GitHub Actions** dans le dépôt. Le
 
 ## Comptabilité
 
-Les indicateurs de CA et de TVA du tableau de bord reposent sur la **date des encaissements en Europe/Paris**. Les paiements partiels sont répartis au centime sur les lignes ; CB + espèces = total encaissé. Les paiements mixtes sont une ventilation de ces mêmes paiements, sans ajout au total.
+Les indicateurs de CA et de TVA reposent sur la **date du service sélectionné**. Un règlement reçu après minuit conserve son service, avec son horodatage réel dans le journal. Les paiements partiels sont répartis au centime sur les lignes ; CB + espèces = total encaissé. Les paiements mixtes sont une ventilation de ces mêmes paiements, sans ajout au total.
 
-Le CSV contient le journal détaillé des encaissements. Le vrai classeur `.xlsx` contient Synthèse, Commandes, Lignes, Règlements et Ventilation TVA. Les commandes/lignes sont filtrées sur la création de commande et les règlements sur leur date de réception ; les onglets explicitent cette différence. Les taux restent choisis explicitement par produit. [Règles officielles de TVA](https://entreprendre.service-public.gouv.fr/vosdroits/F22399).
+Le CSV contient le journal détaillé des encaissements. Le classeur `.xlsx` contient Synthèse, Commandes, Lignes, Règlements, Ventilation TVA et Services. Les filtres utilisent la date du service ; les exports conservent aussi la création réelle des commandes et règlements. Les taux restent choisis explicitement par produit. [Règles officielles de TVA](https://entreprendre.service-public.gouv.fr/vosdroits/F22399).
 
 ## Passerelle Dipsy Tables
 
@@ -56,4 +56,10 @@ La procédure de restauration est vérifiée automatiquement sur PostgreSQL emba
 
 ## Tables de la caisse
 
-L’accès direct sans paramètre est https://steven77726.github.io/DIPSY-CAISSE/. Dans Commandes : créer/renommer une table, toucher sa fiche pour ouvrir son ticket et valider pour lancer le service. Gris = libre ou préparation ; vert = service lancé ; rouge = payée jusqu’à « Libérer la table ». Les articles sont enregistrés automatiquement et chaque table conserve son brouillon. Voir [le fonctionnement des tables](docs/TABLE-ROOM.md).
+L’accès direct sans paramètre est https://steven77726.github.io/DIPSY-CAISSE/. Dans Commandes : créer/renommer une table, toucher sa fiche pour ouvrir son ticket et valider pour lancer le service. Vert = libre ; rouge = occupée/en préparation ; orange = à encaisser. Un règlement intégral libère automatiquement la table sans retirer son carré ni son ancien ticket. Les articles sont enregistrés automatiquement et chaque table conserve son brouillon. Voir [le fonctionnement des tables](docs/TABLE-ROOM.md).
+
+## Services par date
+
+« Nouveau service » permet de choisir une date passée, présente ou future et de préparer plusieurs services. Chaque service conserve sa salle, ses tickets, encaissements et statistiques ; la carte, les tarifs et paramètres restent communs. Le dernier service choisi et ses brouillons sont repris après fermeture de l’application. Une opération en attente garde son service d’origine lors d’un changement de sélection.
+
+La clôture exige un administrateur, une confirmation écrite, un service synchronisé et aucun ticket restant à régler. Son bilan HT/TTC/TVA et CB/espèces est figé en base, avec une empreinte SHA-256. Les services clôturés restent consultables et exportables, sans réouverture ni modification financière. Les anciennes données sont regroupées en services ouverts « Service existant » ; aucune clôture historique n’est inventée. Voir [l’architecture](docs/ARCHITECTURE.md).

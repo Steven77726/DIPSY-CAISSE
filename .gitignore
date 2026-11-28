@@ -9,3 +9,5 @@ dist/
 .openai/*.local
 playwright-report/
 test-results/
+
+backups/

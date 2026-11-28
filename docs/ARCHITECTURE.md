@@ -23,5 +23,19 @@ Le schéma initial préparait la connexion à Dipsy Tables avec `caisse_tables.e
 - Les réglages de TVA sont explicites ; l’application ne décide pas du régime fiscal d’un produit. La ventilation des encaissements est un outil de rapprochement à valider avec la comptable.
 - Le chargement initial utilise un instantané complet du restaurant. Prévoir pagination et agrégats serveur avant un historique volumineux.
 - Une adresse désactivée est refusée immédiatement par la base. Les données déjà consultées hors ligne ne peuvent pas être retirées à distance d’un appareil déconnecté.
-- La copie JSON de l’interface n’est pas une sauvegarde de reprise : elle exclut le journal `caisse_operations`. Une vraie sauvegarde doit conserver les dix tables et les identités Auth correspondantes.
+- La copie JSON de l’interface n’est pas une sauvegarde de reprise : elle exclut le journal `caisse_operations`. Une vraie sauvegarde doit conserver toutes les tables caisse, les sources de passerelle et les identités Auth correspondantes.
 - Les sauvegardes nocturnes ne deviennent actives qu’après configuration des secrets dédiés et de la variable d’activation.
+
+## Services datés — novembre 2026
+
+`caisse_services` porte la date commerciale choisie, le nom, le statut et la version. Tables, commandes, paiements, occupations, opérations et événements portent un `service_id`. Les produits, classements et clients restent communs. Un service sélectionné est mémorisé par mode/acteur ; aucun changement automatique à minuit.
+
+La migration prend une copie cohérente sous verrou avant la répartition, puis contrôle par empreintes que paiements, lignes, commandes financières, anciens corps d’opération et réservations sont inchangés. Les dates sources sont la date de réservation lorsqu’elle existe, sinon la création du ticket à Paris. Tous les services historiques restent ouverts. Une table partagée entre plusieurs dates reçoit des instances distinctes, avec `origin_table_id` et `legacy_table_id` pour retrouver le lien initial. Les fonctions et données sources Dipsy Tables restent inchangées.
+
+`caisse_apply_service_operation(op, service_id)` capture le contexte séparément du corps historique de l’opération. Les réessais vérifient le même corps et la même liaison avant toute nouvelle écriture. Le client persiste ce contexte dans IndexedDB avant l’envoi, y compris hors connexion. Il attend la création confirmée du service et de la table avant d’envoyer leurs commandes. Une ancienne opération sans contexte est rattachée par son entité ou sa date d’origine ; si elle reste ambiguë, l’utilisateur doit choisir explicitement le service sans changer sa clé ni son corps.
+
+Les triggers et clés étrangères refusent les croisements de services, verrouillent le service pendant une mutation et incrémentent sa version. La clôture compare cette version, exige les droits administrateur et le solde des tickets, puis écrit `caisse_service_closures` dans la même transaction que son journal. Son instantané complet et son empreinte SHA-256 sont immuables. Les anciens réessais déjà confirmés restent idempotents après clôture ; toute nouvelle mutation financière est refusée. Aucun flux de réouverture n’est exposé.
+
+Une correction de métadonnées provenant de la passerelle existante peut encore actualiser nom/téléphone/date de réservation sans déplacer le ticket dans un autre service. Elle ne modifie jamais les montants ou le bilan de clôture figé. L’écran historique du service clôturé utilise cet instantané. Les données de réservation restent sous l’autorité Dipsy Tables.
+
+Les livres de brouillons sont séparés par service, avec import conservateur des anciens livres sans les effacer. Les composants des services visités restent montés pour terminer les autosauvegardes après une bascule. Le ticket utilise une seule zone de défilement avec son total et son action fixés, plus une lecture plein écran ; l’ajout d’un article ramène automatiquement à sa ligne.

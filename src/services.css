@@ -1,0 +1,32 @@
+.service-toolbar{margin:14px 20px 0;padding:12px 14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid #dce5d8;border-radius:12px;background:#fff;color:#34563f;flex-shrink:0}
+.service-toolbar>label{display:flex;align-items:center;gap:10px;flex:1;min-width:230px;margin:0;font-size:13px}
+.service-toolbar select{margin:0;font-size:16px;min-height:44px;max-width:420px}
+.service-toolbar-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.service-toolbar-actions .btn{font-size:13px;min-height:44px;padding-inline:12px}
+.service-state{font-size:12px;font-weight:600;color:#376e48;padding:7px 9px;border-radius:6px;background:#e5f2e8}
+.service-closed{background:#f5f4ed}.service-closed .service-state{background:#eee9d7;color:#79673c}
+.service-history-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.service-history-filters label{font-size:13px;margin:0 0 12px}.service-history-filters input,.service-history-filters select{font-size:16px}
+.service-history-list{margin-top:18px;display:flex;flex-direction:column;gap:12px}
+.service-history-list article{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px;border:1px solid var(--line);border-radius:12px}
+.service-history-list article>div:first-child{min-width:0;display:flex;flex-direction:column;gap:7px}.service-history-list strong{font-size:18px;overflow-wrap:anywhere}
+.service-history-list span{font-size:14px}.service-history-list small{font-size:12px;line-height:1.5}.service-history-list article>div:last-child{display:flex;gap:8px;flex-shrink:0}
+.closing-methods{display:flex;flex-wrap:wrap;gap:16px;margin:20px 0;font-size:14px}.closing-methods span{display:flex;gap:10px}
+.closing-methods+ .table-scroll{margin-bottom:20px}.accounting-scope{display:flex;align-items:center;gap:10px;margin:0;font-size:13px}
+.room-availability{display:inline-block;font:500 13px 'DM Sans',sans-serif;padding:6px 8px;background:#e3f0e7;border-radius:6px;margin-left:8px;vertical-align:middle;color:#2a6745}
+.room-filters{display:flex;gap:8px;overflow-x:auto;margin:0 0 14px;padding:2px;scrollbar-width:thin}
+.room-filters button{display:inline-flex;align-items:center;gap:8px;flex-shrink:0;min-height:44px;padding:8px 12px;border:1px solid #dce5d8;border-radius:8px;background:#fff;font-size:13px}
+.room-filters button.active{background:#205c46;border-color:#205c46;color:#fff}.room-filters b{font-size:11px;min-width:18px;text-align:center}
+.room-table.free{background:#d9efdf;border-color:#75b389;color:#215536}.room-table.occupied{background:#f6d9d9;border-color:#d77d7d;color:#7c2929}
+.room-table.due{background:#ffecd1;border-color:#dda05c;color:#87551d}.room-table>span>b{font-size:14px}.room-table.pending{border-style:dashed}
+.table-ticket-history{display:flex;flex-direction:column;gap:10px}.table-ticket-history>.btn{justify-content:space-between;flex-wrap:wrap;white-space:normal}
+@media(min-width:701px) and (max-width:1366px){.service-toolbar{margin-top:10px;padding:8px 12px;gap:8px}.service-toolbar>label{min-width:215px}.service-toolbar select{max-width:none}.service-state{font-size:11px}.service-toolbar-actions .btn{font-size:12px;padding-inline:10px}}
+@media(max-width:700px){
+ .service-toolbar{margin:10px 16px 0;padding:10px;gap:8px}.service-toolbar>svg{display:none}
+ .service-toolbar>label{min-width:0;flex-basis:100%;font-size:12px}.service-toolbar select{max-width:none;flex:1;font-size:16px}
+ .service-state{font-size:11px;padding:4px 7px}.service-toolbar-actions{gap:6px;flex:1;justify-content:flex-end}.service-toolbar-actions .btn{font-size:11px;padding:7px 9px;gap:5px;min-height:44px}
+ .service-history-list article{flex-wrap:wrap;padding:12px}.service-history-list article>div:last-child{width:100%}.service-history-list article .btn{flex:1}
+ .service-history-filters{gap:10px}.room-availability{font-size:12px;margin-left:0;margin-top:6px}.room-heading h2{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+ .room-filters button{font-size:12px;padding-inline:10px}.room-table>span>b{font-size:12px}
+ .table-ticket-history>.btn{font-size:13px}.closing-methods{font-size:13px;gap:12px}
+}
+.service-pending-note{flex-shrink:0;margin:8px 20px 0;font-size:12px;line-height:1.5;color:#8a6934}

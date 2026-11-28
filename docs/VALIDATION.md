@@ -1,5 +1,16 @@
 # Validation de la finalisation professionnelle — 28 novembre 2026
 
+## Mise à jour V1.3 — vérification avant service et brouillons hors file
+
+- `npm run check` : **209 contrôles réussis**, soit 82 tests unitaires (dont neuf nouveaux contrôles de reprise/archivage) et 127 contrôles PostgreSQL, puis compilation TypeScript et build réussis. La chaîne GitHub réexécute ces vérifications avant déploiement.
+- **Quatre nouveaux parcours Chromium/WebKit réussis** : deux copies locales sans opération serveur, dont une table inexistante et un service futur non visité, reprises avec choix explicite ; copie divergente d’un ticket déjà payé, archivée localement sans changer les commandes, lignes ou paiements serveur. Retour à « Connecté » et absence de réapparition après rechargement vérifiés. La chaîne GitHub exécute aussi l’intégralité des parcours antérieurs avant publication.
+- Régression PostgreSQL isolée reproduisant exactement `caisse_orders_table_id_fkey` : tentative entièrement annulée, aucun article ni reçu d’opération partiel. Création avec une table valide puis 49 € CB et 300 € espèces sur un ticket fictif de 349 €, double envoi du premier paiement sans duplication et solde exact vérifiés.
+- Les tests interdisent une reprise sur ticket payé, service clôturé, table d’un autre service ou déjà occupée, produit absent et copie modifiée entre consultation et action. Un paiement inconnu réellement présent dans IndexedDB bloque l’archivage malgré un affichage ancien de la file. Une panne du stockage d’archive laisse le brouillon actif intact. Le marqueur d’archivage empêche la réimportation depuis un ancien livre de brouillons.
+- Vérification réelle en lecture seule : Supabase `ACTIVE_HEALTHY`, Realtime `SUBSCRIBED`, 20 articles actifs ; aucune commande, ligne ou paiement orphelin, aucun ticket réglé déséquilibré ni surpaiement. Les **33 anciens paiements** ont été comparés champ par champ à la copie privée et sont inchangés. Les nouveaux règlements du restaurant ne sont pas assimilés à des essais.
+- Copie complète préalable `3aa9ce16-6116-4eb1-8c2b-ac263294ba2c` chiffrée et confirmée dans l’artefact `15265544742` de l’exécution `46146302168`. Aucune migration de schéma ni écriture financière en production pour cette correction.
+
+Le navigateur utilisateur reste inaccessible à l’outil. La liste et les destinations des copies locales doivent donc être vérifiées sur l’appareil par l’utilisateur avant de conclure que toutes ses saisies sont confirmées. Aucun bouton n’efface automatiquement les deux copies signalées sur cet appareil.
+
 ## Mise à jour V1.2 — synchronisation, tickets réglés et couleurs de salle
 
 - `npm run check` : **200 contrôles réussis** (73 tests unitaires et les 127 contrôles PostgreSQL existants), compilation TypeScript et build de production réussis.

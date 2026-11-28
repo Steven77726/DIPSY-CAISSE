@@ -1,7 +1,7 @@
 import {readDeviceEntries,writeDeviceValue} from './storage';
 import type {Line,Order,Snapshot,Operation} from './domain';
 import {readableError} from './domain';
-export interface Draft {service_id?:string;id:string;version:number;table_id:string;client_id:string;label:string;lines:Line[];status:'open'|'due';edited:boolean;revision:number;saveError?:string;submitted?:boolean;sentRevision?:number;sentRunId?:string}
+export interface Draft {archived?:boolean;service_id?:string;id:string;version:number;table_id:string;client_id:string;label:string;lines:Line[];status:'open'|'due';edited:boolean;revision:number;saveError?:string;submitted?:boolean;sentRevision?:number;sentRunId?:string}
 export interface DraftBook {savedAt?:number;selected:string;drafts:Record<string,Draft>}
 export const freshDraft=(table_id='',service_id?:string):Draft=>({service_id,id:crypto.randomUUID(),version:0,table_id,client_id:'',label:'',lines:[],status:'open',edited:false,revision:0});
 export function orderDraft(s:Snapshot,o:Order):Draft{return {service_id:o.service_id,id:o.id,version:o.version,table_id:o.table_id||'',client_id:o.client_id||'',label:o.label,lines:s.lines.filter(l=>l.order_id===o.id),status:o.status==='due'?'due':'open',edited:false,revision:0};}
@@ -23,6 +23,7 @@ export function writeDraftBook(key:string,book:DraftBook){try{const savedAt=Math
 // A queue entry can disappear before the post-write snapshot arrives. Keep the
 // sent marker through that gap so our own acknowledgement is not a conflict.
 export function reconcileDraft(draft:Draft,snapshot:Snapshot,pending:Operation[],recovery?:{runId:string;fresh:boolean}):Draft{
+ if(draft.archived)return draft;
  const rejected=pending.find(p=>p.entityId===draft.id&&p.kind==='save_order'&&p.status!=='queued');
  if(rejected){const saveError=readableError(rejected.error||'Cette modification doit être corrigée.');return draft.saveError===saveError&&!draft.submitted?draft:{...draft,submitted:false,saveError};}
  const order=snapshot.orders.find(o=>o.id===draft.id);
@@ -48,5 +49,5 @@ export function readServiceDraftBook(scope:string,serviceId:string,snapshot:Snap
  const selected=drafts[old.selected]?old.selected:Object.keys(drafts)[0];if(selected)return {selected,drafts};const d=freshDraft('',serviceId);return {selected:d.id,drafts:{[d.id]:d}};
 }
 export function hasUnconfirmedServiceDrafts(scope:string,serviceId:string,snapshot:Snapshot){
- try{const raw=localStorage.getItem(serviceDraftKey(scope,serviceId));if(!raw)return false;const book=JSON.parse(raw) as DraftBook;return Object.values(book.drafts).some(d=>(d.edited||d.submitted||!snapshot.orders.some(o=>o.id===d.id))&&d.lines.length>0);}catch{return true;}
+ try{const raw=localStorage.getItem(serviceDraftKey(scope,serviceId));if(!raw)return false;const book=JSON.parse(raw) as DraftBook;return Object.values(book.drafts).some(d=>!d.archived&&(d.edited||d.submitted||!snapshot.orders.some(o=>o.id===d.id))&&d.lines.length>0);}catch{return true;}
 }

@@ -1,4 +1,4 @@
-const CACHE='dipsy-shell-v18';
+const CACHE='dipsy-shell-v19';
 const ROOT=self.registration.scope;
 self.addEventListener('install',event=>{event.waitUntil((async()=>{
  const cache=await caches.open(CACHE);const response=await fetch(new Request(ROOT,{cache:'reload'}));if(!response.ok)throw Error('Shell unavailable');

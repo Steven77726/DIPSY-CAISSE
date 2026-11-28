@@ -102,7 +102,9 @@ create index caisse_tables_origin_idx on public.caisse_tables(origin_table_id);
 create index caisse_orders_service_date_idx on public.caisse_orders(service_id,created_at desc);
 create index caisse_orders_legacy_table_idx on public.caisse_orders(legacy_table_id);
 create index caisse_payments_service_idx on public.caisse_payments(service_id,created_at);
+create index caisse_payments_order_service_idx on public.caisse_payments(order_id,service_id);
 create index caisse_table_sessions_service_idx on public.caisse_table_sessions(service_id);
+create index caisse_table_sessions_order_service_idx on public.caisse_table_sessions(order_id,service_id);
 create index caisse_operations_service_idx on public.caisse_operations(service_id);
 create index caisse_events_service_idx on public.caisse_events(service_id,created_at);
 -- A fully settled table is available immediately; old receipts are never reused.

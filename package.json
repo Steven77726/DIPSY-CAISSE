@@ -9,27 +9,32 @@
     "preview": "vite preview --host 127.0.0.1",
     "test": "vitest run",
     "test:database": "node scripts/test-database.mjs",
-    "check": "npm test && npm run test:database && npm run test:bridge && npm run test:catalog && npm run test:services && npm run build",
+    "check": "npm test && npm run test:database && npm run test:bridge && npm run test:catalog && npm run test:services && npm run test:professional && npm run build",
     "test:bridge": "node scripts/test-bridge.mjs && node scripts/test-corrections.mjs && node scripts/test-table-room.mjs",
     "test:catalog": "node scripts/test-catalog-and-removal.mjs",
-    "test:services": "node scripts/test-cash-services.mjs"
+    "test:services": "node scripts/test-cash-services.mjs",
+    "test:professional": "node scripts/test-professional-operations.mjs && node scripts/test-backup-outbox.mjs && node scripts/test-professional-upgrade.mjs",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.119.0",
-    "react": "19.3.1",
-    "react-dom": "19.3.1",
+    "exceljs": "4.4.0",
+    "jspdf": "4.2.1",
     "lucide-react": "0.577.0",
-    "exceljs": "4.4.0"
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.16",
+    "@playwright/test": "1.65.1",
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
     "@vitejs/plugin-react": "6.3.0",
+    "fake-indexeddb": "6.2.4",
+    "jose": "6.2.18",
     "typescript": "5.9.3",
     "vite": "8.3.8",
-    "vitest": "4.1.12",
-    "fake-indexeddb": "6.2.4"
+    "vitest": "4.1.12"
   },
   "overrides": {
     "exceljs": {

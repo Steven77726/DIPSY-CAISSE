@@ -1,3 +1,9 @@
+# Procédure de restauration actuelle
+
+La procédure de cette version est [BACKUPS.md](BACKUPS.md). Elle remplace le workflow ancien dépendant des secrets manuels décrit dans les notes historiques ci-dessous. Les copies de migration et leurs clés restent privées.
+
+---
+
 # Sauvegarde et restauration
 
 ## Périmètre

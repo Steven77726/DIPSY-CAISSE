@@ -1,3 +1,20 @@
+# Validation de la finalisation professionnelle — 28 novembre 2026
+
+Cette section remplace les limites de navigateur et de sauvegarde décrites dans les comptes rendus historiques ci-dessous.
+
+- `npm run check` : **184 contrôles réussis** (65 tests unitaires, 20 contrats PostgreSQL, 14 passerelle, 14 corrections articles, 13 salle/restauration, 15 classement/retrait, 21 services, 12 opérations professionnelles, 9 reprises sauvegardes, 1 migration d’un ancien bilan clôturé), puis compilation TypeScript et build réussis.
+- Chromium et WebKit isolés : **15 parcours réussis**, un scénario SIGKILL volontairement limité à Chromium (donc ignoré sur WebKit). Les sept parcours fonctionnels sont exécutés sur les deux moteurs. Dimensions 320×568, 390×844, 768×1024, 820×1180, 1024×768, 1180×820, 1440×900 et 844×390 ; aucun débordement horizontal, total et action visibles, 18 lignes accessibles en plein écran. Captures relues.
+- Vérifications : changement immédiat de table, brouillons indépendants, actualisation, ouverture hors connexion via service worker, reconnexion, vraie interruption SIGKILL du seul processus de test et reprise du profil, deux contextes simultanés, conflit avec copie conservée, paiement partiel/mixte, réponse perdue et snapshot retardé, absence de doublon, transfert/fusion, correction avec paiement original strictement intact, réutilisation, service futur/reprise/clôture, exports CSV/Excel comparés au centime avec les reçus de PostgreSQL.
+- PDF réel généré en trois pages avec intitulés longs : rendu Poppler et contrôle visuel après correction des sauts de page. Fond/comptage/écart de caisse et clôtures protégées vérifiés en SQL.
+- Sauvegarde réelle préalable déchiffrée et restaurée dans PostgreSQL embarqué sur le schéma étendu : les 19 tables et chaque ancien champ sont identiques ; ancien paiement rejoué sans duplication. Un ancien bilan schema2 clôturé conserve exactement son rapport et son empreinte après migration.
+- Chiffrement natif PostgreSQL RSA/AES-256 vérifié par déchiffrement local. Worker OIDC : signatures, audience, identité du dépôt/workflow/branche et absence d’appels non autorisés vérifiées. TypeScript de l’Edge Function contrôlé.
+- Audit npm local : aucune vulnérabilité signalée. Analyse du paquet publié : aucun secret Supabase ou clé privée de sauvegarde.
+- Comparaison avant migration avec la copie privée réelle : 19 tables intactes, dont les 33 règlements, 24 commandes, 79 lignes et 29 réservations. Aucun paiement fictif créé en production.
+
+**Limites explicites** : aucun essai sur les appareils physiques ni capture du vrai Safari (outil indisponible). WebKit est un moteur de test, pas une garantie pour chaque version iOS. Aucune restauration destructive du projet Supabase de production. Les tests isolés ne constituent pas une certification fiscale. Realtime et la première copie externe réelle restent à contrôler à la publication ; leur résultat est consigné dans l’addendum de livraison.
+
+## Historique des versions précédentes
+
 # Vérifications du 16 novembre 2026
 
 ## Automatique

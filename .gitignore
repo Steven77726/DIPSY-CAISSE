@@ -11,3 +11,6 @@ playwright-report/
 test-results/
 
 backups/
+.backup-output/
+playwright-report/
+test-results/

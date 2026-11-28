@@ -1,0 +1,4 @@
+# GitHub OIDC tokens are verified by the handler (issuer, RSA signature, audience,
+# immutable repository/owner IDs, workflow, branch, expiration). Not a public endpoint.
+[functions.caisse-backup]
+verify_jwt = false

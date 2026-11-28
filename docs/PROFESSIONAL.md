@@ -6,9 +6,9 @@ La navigation comporte Tables, Caisse, Historique et Comptabilité. Les paramèt
 
 Les articles sont conservés immédiatement dans le stockage local puis transmis automatiquement. On peut changer de table pendant cette transmission. Le voyant orange compte les tickets/opérations à confirmer ; le voyant vert exige une confirmation Supabase. Une perte de connexion ou un conflit est signalé en rouge. Ne pas effacer les données du navigateur pendant une opération inconnue.
 
-Vert : libre ; rouge : occupée ; orange : à encaisser. Le paiement intégral libère automatiquement la table. Un nouveau ticket utilise un nouvel identifiant. Historique → Tables libérées conserve le détail, les heures, durées et moyens de paiement. Le nombre de tables physiques est distinct des occupations terminées.
+Vert : libre ; rouge : occupée ; orange : à encaisser. Chaque carré propose « Renommer » et « Occupée / Disponible ». Une occupation peut être marquée sans créer de ticket. Le paiement intégral libère automatiquement la table. Une libération manuelle conserve intégralement le ticket impayé dans Encaissements, sans le solder ; la table peut recevoir un nouveau ticket. Les versions et l’identifiant d’occupation empêchent une ancienne action de libérer la nouvelle table. Un nouveau ticket utilise un nouvel identifiant. Historique → Tables libérées conserve le détail, les heures, durées et moyens de paiement. Le nombre de tables physiques est distinct des occupations terminées.
 
-Le ticket utilise la hauteur disponible, garde le total et l'action d'encaissement visibles et propose « Tout voir ». Sur téléphone, « Ajouter des produits » revient à la carte. Le cumul du service près du voyant est masqué ; un appui le révèle pendant deux secondes. Ce masque visuel ne constitue pas un contrôle d'accès.
+Le bouton « Encaissement » enregistre/vérifie le ticket puis ouvre directement les règlements, sans étape de validation de service. Le ticket utilise la hauteur disponible, garde le total et l'action d'encaissement visibles et propose « Tout voir ». Sur téléphone, « Ajouter des produits » revient à la carte. Le cumul du service près du voyant est masqué ; un appui le révèle pendant deux secondes. Ce masque visuel ne constitue pas un contrôle d'accès.
 
 ## Opérations protégées
 

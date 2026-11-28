@@ -13,7 +13,7 @@
     "test:bridge": "node scripts/test-bridge.mjs && node scripts/test-corrections.mjs && node scripts/test-table-room.mjs",
     "test:catalog": "node scripts/test-catalog-and-removal.mjs",
     "test:services": "node scripts/test-cash-services.mjs",
-    "test:professional": "node scripts/test-professional-operations.mjs && node scripts/test-backup-outbox.mjs && node scripts/test-professional-upgrade.mjs",
+    "test:professional": "node scripts/test-professional-operations.mjs && node scripts/test-backup-outbox.mjs && node scripts/test-professional-upgrade.mjs && node scripts/test-table-availability.mjs",
     "test:e2e": "playwright test"
   },
   "dependencies": {

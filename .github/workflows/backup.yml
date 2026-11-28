@@ -34,7 +34,7 @@ jobs:
         if: always() && steps.pull.outputs.count != '0' && steps.pull.outputs.count != ''
         uses: actions/upload-artifact@v4
         with:
-          name: caisse-encrypted-${{ github.run_id }}
+          name: caisse-encrypted-${{ github.run_id }}-${{ github.run_attempt }}
           path: .backup-output/
           retention-days: 30
           include-hidden-files: true

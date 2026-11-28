@@ -23,17 +23,18 @@ export function demoSnapshot():Snapshot{
  order(22,3,'cancelled',100,[[0,1]]);
  const partial=s.orders.find(o=>o.number===1042)!;s.payments.push({id:uid(5000),order_id:partial.id,operation_id:uid(5001),method:'cash',amount_cents:2000,created_at:ago(20),created_by:demoActor});
  s.table_sessions=[];for(const t of s.tables){const o=s.orders.filter(o=>o.table_id===t.id).sort((a,b)=>b.created_at.localeCompare(a.created_at))[0];if(o&&o.status!=='cancelled')s.table_sessions.push({id:crypto.randomUUID(),table_id:t.id,order_id:o.id,launched_at:o.created_at,released_at:null,version:1,created_by:demoActor,created_at:o.created_at,updated_at:o.created_at});}
- s.schema_version=2;s.services=[{id:uid(8000),name:'Soirée de démonstration',business_date:parisDay(),status:'open',version:1,created_at:now.toISOString()}];s.service_closures=[];
+ s.schema_version=2;s.table_availability=true;s.services=[{id:uid(8000),name:'Soirée de démonstration',business_date:parisDay(),status:'open',version:1,created_at:now.toISOString()}];s.service_closures=[];
  s.tables.forEach(t=>t.service_id=uid(8000));s.orders.forEach(o=>o.service_id=uid(8000));s.payments.forEach(p=>p.service_id=uid(8000));s.table_sessions.forEach(x=>x.service_id=uid(8000));s.table_sessions.forEach(x=>{if(s.orders.find(o=>o.id===x.order_id)?.status==='paid')x.released_at=now.toISOString();});
  s.access=[{email:'demo@dipsy.fr',name:'Steven',role:'admin',active:true,version:1}];
  s.events=s.orders.map(o=>({id:crypto.randomUUID(),operation_id:crypto.randomUUID(),order_id:o.id,kind:'save_order',created_at:o.created_at,before_state:null,after_state:{order:o}}));
  return s;
 }
 export function applyDemo(s:Snapshot,op:Operation):Snapshot{
- const next=structuredClone(s);const p=op.payload as any;const sid=op.serviceId||p.service_id;const service=next.services?.find(v=>v.id===sid);if(service?.status==='closed'&&['save_table','save_order','pay','cancel_order','correct_line','launch_service','release_table','archive_table'].includes(op.kind))throw Error('SERVICE_CLOSED');const existing=next.orders.find(o=>o.id===op.entityId);
- if(op.kind==='create_service'){
+ const next=structuredClone(s);const p=op.payload as any;const sid=op.serviceId||p.service_id;const service=next.services?.find(v=>v.id===sid);if(service?.status==='closed'&&['set_table_availability','save_table','save_order','pay','cancel_order','correct_line','launch_service','release_table','archive_table'].includes(op.kind))throw Error('SERVICE_CLOSED');const existing=next.orders.find(o=>o.id===op.entityId);
+ if(op.kind==='set_table_availability'){const t=next.tables.find(t=>t.id===op.entityId);if(!t||t.version!==op.baseVersion)throw Error('VERSION_CONFLICT');t.manual_occupied=p.occupied;t.version++;if(!p.occupied)next.table_sessions?.filter(x=>x.table_id===t.id&&!x.released_at).forEach(x=>x.released_at=new Date().toISOString());
+ }else if(op.kind==='create_service'){
  const now=new Date().toISOString();(next.services||=[]).push({id:op.entityId,name:p.name,business_date:p.business_date,status:'open',version:1,created_at:now});
- if(p.copy_from)next.tables.push(...next.tables.filter(t=>t.service_id===p.copy_from&&t.active).map(t=>({...t,id:crypto.randomUUID(),origin_table_id:t.id,service_id:op.entityId,version:1})));
+ if(p.copy_from)next.tables.push(...next.tables.filter(t=>t.service_id===p.copy_from&&t.active).map(t=>({...t,id:crypto.randomUUID(),origin_table_id:t.id,service_id:op.entityId,version:1,manual_occupied:false,occupancy_marked_at:null})));
  }else if(op.kind==='close_service'){
  const v=next.services?.find(v=>v.id===op.entityId);if(!v||v.version!==op.baseVersion)throw Error('VERSION_CONFLICT');if(next.orders.some(o=>o.service_id===v.id&&['open','due'].includes(o.status)))throw Error('SERVICE_HAS_OPEN_ORDERS');if(!['clôturer','cloturer'].includes(p.confirmation))throw Error('SERVICE_CONFIRMATION_REQUIRED');
  const ids=new Set(next.orders.filter(o=>o.service_id===v.id).map(o=>o.id));const data={orders:next.orders.filter(o=>ids.has(o.id)),lines:next.lines.filter(l=>ids.has(l.order_id)),payments:next.payments.filter(p=>ids.has(p.order_id)),tables:next.tables.filter(t=>t.service_id===v.id),clients:next.clients};const a=accounting({...next,...data},'0001-01-01','9999-12-31');
@@ -42,6 +43,7 @@ export function applyDemo(s:Snapshot,op:Operation):Snapshot{
   const order=next.product_order?.find(o=>o.id===op.entityId);if(!order||order.version!==op.baseVersion)throw Error('VERSION_CONFLICT');
   order.product_ids=[...p.product_ids];order.version++;
  }else if(op.kind==='save_order'){
+  const table=next.tables.find(t=>t.id===p.table_id);if(table?.manual_occupied){table.manual_occupied=false;table.version++;}
   if(existing&&existing.version!==op.baseVersion)throw new Error('VERSION_CONFLICT');
   if(existing&&(existing.status==='paid'||existing.status==='cancelled'))throw new Error('ORDER_LOCKED');
   if(existing&&orderPaid(next,existing.id)>0)throw new Error('ORDER_HAS_PAYMENTS');

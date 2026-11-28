@@ -1,6 +1,6 @@
 import type {Snapshot,CashService,Operation} from './domain';
 import {emptySnapshot,parisDay} from './domain';
-export const scopedKinds=new Set(['save_table','archive_table','save_order','pay','cancel_order','correct_line','launch_service','release_table','close_service','transfer_items','transfer_order','merge_order','correct_payment','save_cash_control']);
+export const scopedKinds=new Set(['set_table_availability','save_table','archive_table','save_order','pay','cancel_order','correct_line','launch_service','release_table','close_service','transfer_items','transfer_order','merge_order','correct_payment','save_cash_control']);
 export function availableServices(data:Snapshot,pending:Operation[]):CashService[]{
  const result=[...(data.services||[])];for(const p of pending.filter(p=>p.kind==='create_service'))if(!result.some(s=>s.id===p.entityId))result.push({id:p.entityId,name:String(p.payload.name),business_date:String(p.payload.business_date),status:'open',version:0,created_at:p.createdAt,pending:true});
  return result.sort((a,b)=>b.business_date.localeCompare(a.business_date)||b.created_at.localeCompare(a.created_at)||a.id.localeCompare(b.id));
@@ -11,7 +11,7 @@ export function defaultService(services:CashService[],today=parisDay()){
 export function operationService(data:Snapshot,op:Pick<Operation,'kind'|'entityId'|'payload'|'serviceId'>):string|null{
  if(op.serviceId)return op.serviceId;if(op.kind==='create_service'||op.kind==='close_service'||op.kind==='save_cash_control')return op.entityId;
  if(!scopedKinds.has(op.kind))return null;
- const known=op.kind==='release_table'?data.table_sessions?.find(s=>s.id===op.entityId)?.service_id:op.kind==='save_table'||op.kind==='archive_table'?data.tables.find(t=>t.id===op.entityId)?.service_id:data.orders.find(o=>o.id===op.entityId)?.service_id;
+ const known=op.kind==='release_table'?data.table_sessions?.find(s=>s.id===op.entityId)?.service_id:op.kind==='set_table_availability'||op.kind==='save_table'||op.kind==='archive_table'?data.tables.find(t=>t.id===op.entityId)?.service_id:data.orders.find(o=>o.id===op.entityId)?.service_id;
  return known||String(op.payload.service_id||'')||data.tables.find(t=>t.id===op.payload.table_id)?.service_id||null;
 }
 export function scopeService(data:Snapshot,id:string|null,pending:Operation[]=[]):Snapshot{

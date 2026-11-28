@@ -11,6 +11,7 @@ import {reservationLink,startReservationHandoff,restoreAuthReservation} from './
 type Connection='connecting'|'connected'|'syncing'|'offline'|'error';
 interface State {confirmedSnapshot:boolean;selectedServiceId:string|null;mode:'loading'|'login'|'live'|'demo';session:{user:{id:string;email?:string}}|null;publicAccess:boolean;role:Role|null;data:Snapshot;pending:Operation[];connection:Connection;error:string;lastSync:string|null;toast:string}
 let state:State={confirmedSnapshot:false,selectedServiceId:null,mode:'loading',session:null,publicAccess:false,role:null,data:emptySnapshot(),pending:[],connection:navigator.onLine?'connecting':'offline',error:'',lastSync:null,toast:''};
+const sentOperationIds=new Set<string>();
 const listeners=new Set<()=>void>();let channel:RealtimeChannel|null=null;let refreshTimer:ReturnType<typeof setTimeout>;let toastTimer:ReturnType<typeof setTimeout>;let generation=0;let refreshPromise:Promise<void>|null=null;let realtimeReady=false;let flushPromise:Promise<void>|null=null;let started=false;let checkingPublic=false;let bootSession:Session|null|undefined;let publicAvailable=false;
 function emit(p:Partial<State>){state={...state,...p};listeners.forEach(l=>l());}
 export function notify(toast:string){clearTimeout(toastTimer);emit({toast});toastTimer=setTimeout(()=>emit({toast:''}),5500);}
@@ -121,7 +122,11 @@ export async function submit(kind:string,entityId:string,baseVersion:number,payl
  if(state.mode==='demo'){emit({data:applyDemo(state.data,op)});notify('Démo · modification enregistrée localement');return 'confirmed';}
  // Await the durable IndexedDB transaction before any HTTP request.
  await saveOperation(actor,op);emit({pending:[...state.pending,op],connection:navigator.onLine?'syncing':'offline'});
- await flush();const remaining=state.pending.find(p=>p.id===op.id);if(remaining&&remaining.status!=='queued')throw new Error(readableError(remaining.error||'Échec de l’opération'));
+ const joined=flushPromise;await flush();
+ // A new edit can enter while a previous flush is only refreshing its snapshot.
+ // Send that unattempted edit now, without retrying an unknown payment response.
+ if(joined&&state.pending.some(p=>p.id===op.id&&p.status==='queued')&&!sentOperationIds.has(op.id))await flush();
+ const remaining=state.pending.find(p=>p.id===op.id);if(remaining&&remaining.status!=='queued')throw new Error(readableError(remaining.error||'Échec de l’opération'));
  return remaining?'queued':'confirmed';
 }
 export async function flush(){
@@ -138,9 +143,9 @@ export async function flush(){
    const op=state.pending.find(p=>p.status==='queued'&&p.actor===user&&!attempted.has(p.id)&&!state.pending.some(parent=>parent.id!==p.id&&(parent.kind==='create_service'&&parent.entityId===p.serviceId||p.kind==='save_order'&&parent.kind==='save_table'&&parent.entityId===p.payload.table_id)));if(!op)break;attempted.add(op.id);
    try{
     if((state.data.schema_version||0)>=2&&scopedKinds.has(op.kind)&&!op.serviceId){emit({connection:'error',error:'Une ancienne opération attend son rattachement à un service. Ouvrez la synchronisation.'});continue;}
-    emit({connection:'syncing',error:''});const {error}=await transport().rpc((state.data.schema_version||0)>=2?'caisse_apply_service_operation':'caisse_apply_operation',(state.data.schema_version||0)>=2?{op:wireOperation(op),service_id:op.serviceId||null}:{op:wireOperation(op)}).abortSignal(AbortSignal.timeout(12000));if(error)throw error;
+    emit({connection:'syncing',error:''});sentOperationIds.add(op.id);const {error}=await transport().rpc((state.data.schema_version||0)>=2?'caisse_apply_service_operation':'caisse_apply_operation',(state.data.schema_version||0)>=2?{op:wireOperation(op),service_id:op.serviceId||null}:{op:wireOperation(op)}).abortSignal(AbortSignal.timeout(12000));if(error)throw error;
     // Confirmation precedes removing the outbox entry. A crash replays the same key.
-    await deleteOperation(user,op.id);if(gen!==generation)return;emit({pending:state.pending.filter(p=>p.id!==op.id)});
+    await deleteOperation(user,op.id);if(gen!==generation)return;emit({pending:state.pending.filter(p=>p.id!==op.id)});sentOperationIds.delete(op.id);
    }catch(e){
     if(gen!==generation)return;const err=e as {code?:string;message:string};
     const network=!err.code||err.code.startsWith('08')||['57014','53300','57P01','PGRST000','PGRST001','PGRST002','PGRST003'].includes(err.code);

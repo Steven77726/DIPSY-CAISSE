@@ -7,7 +7,7 @@ import {emptySnapshot,readableError,parisDay} from './domain';
 import {supabase,publicSupabase} from './supabase';
 import {readAcknowledged,confirmOperation,readCache,saveCache,readOperations,saveOperation,deleteOperation,archiveOperation,clearCache,readDeviceValue,writeDeviceValue} from './storage';
 import {demoSnapshot,applyDemo,demoActor} from './demo';
-import {availableServices,defaultService,operationService,scopedKinds,scopeService} from './services';
+import {retainedServiceId,availableServices,defaultService,operationService,scopedKinds,scopeService} from './services';
 import {reservationLink,startReservationHandoff,restoreAuthReservation} from './reservation-link';
 type Connection='connecting'|'connected'|'syncing'|'offline'|'error';
 interface State {acknowledged:Operation[];localSaveError?:string;confirmedSnapshot:boolean;selectedServiceId:string|null;mode:'loading'|'login'|'live'|'demo';session:{user:{id:string;email?:string}}|null;publicAccess:boolean;role:Role|null;data:Snapshot;pending:Operation[];connection:Connection;error:string;lastSync:string|null;toast:string}
@@ -23,11 +23,10 @@ export function selectService(id:string){
  if(!availableServices(state.data,state.pending).some(s=>s.id===id))throw Error('SERVICE_NOT_FOUND');
  const actor=state.session?.user.id||'demo';localStorage.setItem(`dipsy-selected-service-${actor}`,id);emit({selectedServiceId:id});
 }
-function selectedFor(data:Snapshot,user:string){
- const services=availableServices(data,state.pending);const id=state.selectedServiceId||localStorage.getItem(`dipsy-selected-service-${user}`);
- if(id&&!services.some(s=>s.id===id)&&state.acknowledged.some(op=>op.kind==='create_service'&&op.entityId===id))return id;
- const chosen=services.find(s=>s.id===id)||defaultService(services);if(chosen)localStorage.setItem(`dipsy-selected-service-${user}`,chosen.id);return chosen?.id||null;
+function selectedFor(data:Snapshot,user:string,pending=state.pending,acknowledged=state.acknowledged){
+ const id=state.selectedServiceId||localStorage.getItem(`dipsy-selected-service-${user}`),chosen=retainedServiceId(data,pending,acknowledged,id);if(chosen)localStorage.setItem(`dipsy-selected-service-${user}`,chosen);return chosen;
 }
+
 export function useServiceEngine(serviceId?:string){const all=useEngine();const id=serviceId||all.selectedServiceId;const service=availableServices(all.data,all.pending).find(s=>s.id===id);const data=useMemo(()=>scopeService(all.data,id,all.pending),[all.data,id,all.pending]);const working=useMemo(()=>scopeService(pendingView(all.data,all.pending),id,all.pending),[all.data,id,all.pending]);return {...all,data,working,allData:all.data,service,serviceId:id,serviceReadOnly:!service||service.status==='closed'||all.pending.some(p=>p.entityId===id&&p.kind==='close_service')};}
 async function bindLegacyOperations(pending:Operation[],data=state.data){
  if((data.schema_version||0)<2)return pending;
@@ -54,7 +53,7 @@ async function connectPublic(){
   emit({session:{user:{id:user}},data:emptySnapshot(),pending:[]});
   const [cache,pending,acknowledged]=await Promise.all([readCache(user),readOperations(user),readAcknowledged(user)]);
   if(gen!==generation)return;
-  emit({acknowledged,mode:'live',data:cache||emptySnapshot(),selectedServiceId:selectedFor(cache||emptySnapshot(),user),pending:pending.sort((a,b)=>a.createdAt.localeCompare(b.createdAt)),lastSync:cache?.server_time||null});
+  emit({acknowledged,mode:'live',data:cache||emptySnapshot(),selectedServiceId:selectedFor(cache||emptySnapshot(),user,pending,acknowledged),pending:pending.sort((a,b)=>a.createdAt.localeCompare(b.createdAt)),lastSync:cache?.server_time||null});
   if(navigator.onLine){subscribe();await refresh();await flush();}
  }catch(e){if(gen===generation)emit({mode:'live',connection:'error',error:`Stockage local indisponible : ${(e as Error).message}`});}
 }
@@ -89,7 +88,7 @@ async function connect(session:Session){
   await durableDeviceId();await hydrateDraftBooks(`live-${session.user.id}`);
   const [cache,pending,acknowledged]=await Promise.all([readCache(session.user.id),readOperations(session.user.id),readAcknowledged(session.user.id)]);
   if(gen!==generation)return;
-  if(cache)emit({data:cache,selectedServiceId:selectedFor(cache,session.user.id),lastSync:cache.server_time||null});emit({acknowledged,pending:pending.sort((a,b)=>a.createdAt.localeCompare(b.createdAt))});
+  if(cache)emit({data:cache,selectedServiceId:selectedFor(cache,session.user.id,pending,acknowledged),lastSync:cache.server_time||null});emit({acknowledged,pending:pending.sort((a,b)=>a.createdAt.localeCompare(b.createdAt))});
   if(!navigator.onLine){const role=localStorage.getItem(`dipsy-role-${session.user.id}`) as Role|null;if(!role)throw new Error('Connectez-vous une première fois avec Internet.');emit({mode:'live',role,connection:'offline'});return;}
   const {data:role,error}=await supabase.rpc('caisse_my_role');if(error)throw error;if(!role)throw new Error('Accès non autorisé. Votre adresse doit être confirmée et autorisée par l’administrateur.');
   if(gen!==generation)return;localStorage.setItem(`dipsy-role-${session.user.id}`,role);emit({mode:'live',role});

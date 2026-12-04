@@ -8,6 +8,8 @@ export function availableServices(data:Snapshot,pending:Operation[]):CashService
 export function defaultService(services:CashService[],today=parisDay()){
  const open=services.filter(s=>s.status==='open'&&!s.pending);return open.find(s=>s.business_date===today)||open.find(s=>s.business_date<today)||[...open].reverse()[0]||services[0];
 }
+// A durable pending/acknowledged creation may be newer than the cached snapshot at startup.
+export function retainedServiceId(data:Snapshot,pending:Operation[],acknowledged:Operation[],id:string|null){const services=availableServices(data,pending);return id&&(services.some(s=>s.id===id)||acknowledged.some(op=>op.kind==='create_service'&&op.entityId===id))?id:defaultService(services)?.id||null;}
 export function operationService(data:Snapshot,op:Pick<Operation,'kind'|'entityId'|'payload'|'serviceId'>):string|null{
  if(op.serviceId)return op.serviceId;if(op.kind==='create_service'||op.kind==='close_service'||op.kind==='reorder_tables'||op.kind==='save_cash_control')return op.entityId;
  if(!scopedKinds.has(op.kind))return null;

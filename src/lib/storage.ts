@@ -24,3 +24,7 @@ export async function archiveOperation(user:string,op:Operation){
  });
 }
 export const readArchivedOperation=(user:string,id:string)=>transaction<Operation|undefined>(user,'cache','readonly',s=>s.get(`rejected:${id}`));
+
+// Keep proof of our confirmed version advances in the same transaction that removes the outbox entry.
+export async function confirmOperation(user:string,op:Operation){const db=await open(user);await new Promise<void>((resolve,reject)=>{const tx=db.transaction(['operations','cache'],'readwrite',{durability:'strict'});tx.objectStore('cache').put(op,'ack:'+op.id);tx.objectStore('operations').delete(op.id);tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('Confirmation locale interrompue'));});}
+export async function readAcknowledged(user:string){const db=await open(user);return new Promise<Operation[]>((resolve,reject)=>{const tx=db.transaction('cache','readonly'),store=tx.objectStore('cache'),keys=store.getAllKeys(),values=store.getAll();tx.oncomplete=()=>resolve(keys.result.flatMap((k,i)=>String(k).startsWith('ack:')?[values.result[i] as Operation]:[]));tx.onerror=()=>reject(tx.error);});}

@@ -26,6 +26,7 @@ jobs:
       - run: npm run test:catalog
       - run: npm run test:services
       - run: npm run test:professional
+      - run: npm run test:editable
       - run: npm run build
       - run: npx playwright install --with-deps chromium webkit
       - run: npm run test:e2e

@@ -9,12 +9,13 @@
     "preview": "vite preview --host 127.0.0.1",
     "test": "vitest run",
     "test:database": "node scripts/test-database.mjs",
-    "check": "npm test && npm run test:database && npm run test:bridge && npm run test:catalog && npm run test:services && npm run test:professional && npm run build",
+    "check": "npm test && npm run test:database && npm run test:bridge && npm run test:catalog && npm run test:services && npm run test:professional && npm run test:editable && npm run build",
     "test:bridge": "node scripts/test-bridge.mjs && node scripts/test-corrections.mjs && node scripts/test-table-room.mjs",
     "test:catalog": "node scripts/test-catalog-and-removal.mjs",
     "test:services": "node scripts/test-cash-services.mjs",
     "test:professional": "node scripts/test-professional-operations.mjs && node scripts/test-backup-outbox.mjs && node scripts/test-professional-upgrade.mjs && node scripts/test-table-availability.mjs",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:editable": "node scripts/test-editable-orders.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.119.0",

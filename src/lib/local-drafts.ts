@@ -21,7 +21,7 @@ export function prepareLocalDraft(entry:LocalDraft,data:Snapshot,pending:Operati
  const d=entry.draft,service=data.services?.find(s=>s.id===entry.serviceId),order=data.orders.find(o=>o.id===d.id);
  if(!service||service.status!=='open')throw Error('Ce service est absent ou clôturé. La saisie peut être conservée sans transmission.');
  if(pending.some(p=>p.entityId===d.id))throw Error('Une opération attend encore sa vérification. La saisie reste conservée.');
- if(order&&(order.service_id!==entry.serviceId||!['open','due'].includes(order.status)||orderHasPaymentHistory(data,order.id)))throw Error('Ce ticket est protégé par son service ou ses règlements. Vous pouvez conserver la copie locale sans modifier le serveur.');
+ if(order&&(order.service_id!==entry.serviceId||order.status==='cancelled'||!!order.closed_at))throw Error('Ce ticket est protégé par son service ou ses règlements. Vous pouvez conserver la copie locale sans modifier le serveur.');
  if(d.service_id&&d.service_id!==entry.serviceId)throw Error('Cette saisie appartient à un autre service. Sa copie reste conservée.');
  const target=order?order.table_id||'':tableId??d.table_id;
  if(order&&tableId!==undefined&&tableId!==target)throw Error('Le ticket confirmé reste attaché à sa table.');
@@ -34,6 +34,7 @@ export function prepareLocalDraft(entry:LocalDraft,data:Snapshot,pending:Operati
  if(!d.lines.length&&!order)throw Error('Cette saisie ne contient aucun article.');
  const ids=new Set<string>();const lines=d.lines.map(line=>{
   if(!Number.isInteger(line.quantity)||line.quantity<1||line.quantity>999||ids.has(line.id))throw Error('Vérifiez les quantités et les articles de cette copie.');ids.add(line.id);
+  if(!line.product_id){if(!line.name.trim()||!Number.isSafeInteger(line.unit_price_cents)||line.unit_price_cents<1||!Number.isInteger(line.vat_bps)||line.vat_bps<0||line.vat_bps>10000)throw Error('Vérifiez la ligne libre conservée.');return {...line,order_id:d.id,total_cents:line.quantity*line.unit_price_cents,net_cents:netCents(line.quantity*line.unit_price_cents,line.vat_bps)};}
   const old=order&&data.lines.find(l=>l.order_id===order.id&&l.id===line.id&&l.product_id===line.product_id);
   const product=data.products.find(p=>p.id===line.product_id&&p.active);if(!old&&!product)throw Error(`L’article « ${line.name} » n’est plus disponible. La copie reste conservée.`);
   const price=old?.unit_price_cents??product!.price_cents,vat=old?.vat_bps??product!.vat_bps;
